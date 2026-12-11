@@ -486,3 +486,24 @@ dialog.stopModal .stopTabs { top: 52px; }
 .smBody.stopPage { padding-top: 12px; }
 dialog.stopModal .stopTabs { top: 8px; }
 .stopPhotos .slide { border-radius: 14px; }
+
+/* ---------- stop window: hero ---------- */
+dialog.stopModal { background: var(--bg); }
+.hero2 { position: relative; aspect-ratio: 4 / 3; background: var(--fill); overflow: hidden; }
+.hero2Track { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+.hero2Track::-webkit-scrollbar { display: none; }
+.hero2Slide { flex: 0 0 100%; height: 100%; scroll-snap-align: start; border: 0; padding: 0; background: none; }
+.hero2Slide img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hero2::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgb(0 0 0 / .66), rgb(0 0 0 / .18) 42%, rgb(0 0 0 / 0) 62%), linear-gradient(to bottom, rgb(0 0 0 / .22), rgb(0 0 0 / 0) 22%); }
+.hero2Text { position: absolute; left: 18px; right: 18px; bottom: 16px; z-index: 1; color: #fff; pointer-events: none; }
+.hero2Text span { font-size: 13px; font-weight: 600; opacity: .9; letter-spacing: .02em; }
+.hero2Text h2 { margin: 2px 0 0; font-size: 28px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; text-shadow: 0 1px 12px rgb(0 0 0 / .25); }
+.hero2Count { position: absolute; left: 14px; top: 14px; z-index: 1; font-size: 12px; font-weight: 600; color: #fff; background: rgb(0 0 0 / .38); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-radius: 999px; padding: 4px 10px; pointer-events: none; }
+.hero2Nav { position: absolute; top: 50%; translate: 0 -50%; z-index: 1; width: 34px; height: 34px; border: 0; border-radius: 999px; background: rgb(255 255 255 / .85); color: #000; display: none; place-items: center; }
+.hero2Nav svg { width: 12px; height: 12px; }
+.hero2Nav.prev { left: 12px; } .hero2Nav.next { right: 12px; }
+@media (hover: hover) { .hero2Nav { display: grid; } }
+.hero2Credit { font-size: 11px; color: var(--ink-3); padding: 6px 18px 0; min-height: 20px; }
+.smClose .close { margin: 12px 12px 0 0; }
+dialog.stopModal .smBody.stopPage { padding-top: 10px; }
+dialog.stopModal .actions { margin-top: 10px; }

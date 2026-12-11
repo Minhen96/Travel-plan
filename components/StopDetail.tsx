@@ -1,9 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { amap, pics, type Day } from '@/lib/data';
+import { CR, amap, pics, type Day, type Pic } from '@/lib/data';
 import { DESC } from '@/lib/places';
-import { PhotoCarousel } from './Photos';
-import { IconAlt, IconBulb, IconClose, IconNav, IconPlus } from './Icons';
+import { ChevronLeft, ChevronRight, IconAlt, IconBulb, IconClose, IconNav, IconPlus } from './Icons';
 
 export type StopNotes = { do?: string[]; eat?: string[]; warn?: string[]; alt?: string[] };
 export type NoteKey = keyof StopNotes;
@@ -81,13 +80,14 @@ function StopBody({ day, index, city, notes, onNotes, onPhoto }: {
   return (
     <>
       <form method="dialog" className="smClose"><button className="close" aria-label="关闭"><IconClose /></button></form>
+      {photos.length > 0 && <StopHero list={pics(photos)} onOpen={onPhoto} kicker={`${day.m}/${day.d} ${day.wk.split(' ')[0]} · ${time}`} title={name} />}
       <div className="smBody stopPage">
-        {photos.length > 0 && <div className="stopPhotos"><PhotoCarousel pics={pics(photos)} onOpen={onPhoto} /></div>}
-
-        <div className="stopHead">
-          <span className="kicker tnum">{`${day.m}/${day.d} ${day.wk.split(' ')[0]} · ${time}`}</span>
-          <h2>{name}</h2>
-        </div>
+        {photos.length === 0 && (
+          <div className="stopHead">
+            <span className="kicker tnum">{`${day.m}/${day.d} ${day.wk.split(' ')[0]} · ${time}`}</span>
+            <h2>{name}</h2>
+          </div>
+        )}
         {mainNav.length > 0 && (
           <div className="actions">
             {mainNav.map((place, k) => (
@@ -144,6 +144,43 @@ function StopBody({ day, index, city, notes, onNotes, onPhoto }: {
           </div>
         )}
       </div>
+    </>
+  );
+}
+
+/** Edge-to-edge photos with the title on them; swipe for more, tap for full screen. */
+function StopHero({ list, onOpen, kicker, title }: { list: Pic[]; onOpen: (i: number) => void; kicker: string; title: string }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [i, setI] = useState(0);
+  const n = list.length;
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const on = () => setI(Math.round(el.scrollLeft / el.clientWidth));
+    el.addEventListener('scroll', on, { passive: true });
+    return () => el.removeEventListener('scroll', on);
+  }, []);
+  const go = (k: number) => track.current?.scrollTo({ left: k * track.current.clientWidth, behavior: 'smooth' });
+  const c = CR[list[i]?.id];
+  return (
+    <>
+      <div className="hero2">
+        <div className="hero2Track" ref={track}>
+          {list.map((p, k) => (
+            <button key={p.id} className="hero2Slide" onClick={() => onOpen(k)} aria-label={`${p.lab}，第 ${k + 1} 张，点开看大图`}>
+              <img src={p.src} alt={p.lab} width={508} height={339} loading={k ? 'lazy' : 'eager'} decoding="async" />
+            </button>
+          ))}
+        </div>
+        <div className="hero2Text" aria-hidden>
+          <span className="tnum">{kicker}</span>
+          <h2>{title}</h2>
+        </div>
+        {n > 1 && <span className="hero2Count tnum">{`${i + 1} / ${n} · ${list[i]?.lab}`}</span>}
+        {n > 1 && i > 0 && <button className="hero2Nav prev" aria-label="上一张" onClick={() => go(i - 1)}><ChevronLeft /></button>}
+        {n > 1 && i < n - 1 && <button className="hero2Nav next" aria-label="下一张" onClick={() => go(i + 1)}><ChevronRight /></button>}
+      </div>
+      <div className="hero2Credit">{c ? `照片 ${c}${c.includes('Wikimedia') ? '' : ' · Wikimedia Commons'}` : ''}</div>
     </>
   );
 }
