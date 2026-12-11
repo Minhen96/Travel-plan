@@ -1,10 +1,12 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DAYS, HERO, PH, amap, cityLabel, cityOf, pics, type Day } from '@/lib/data';
+import { DAYS, HERO, PH, cityLabel, cityOf, pics, type Day } from '@/lib/data';
 import Sheet from './Sheet';
 import { startHash } from '@/lib/startHash';
 import { Lightbox, PhotoCarousel } from './Photos';
-import { Chevron, IconAlt, IconNav } from './Icons';
+import { Chevron, IconAlt } from './Icons';
+import StopDetail, { noteCount, type StopNotes } from './StopDetail';
+import { useStored } from './useStored';
 
 const dayIndex = (id: string) => DAYS.findIndex(d => d.id === id);
 
@@ -16,6 +18,7 @@ export default function PlanView({ active }: { active: boolean }) {
   curRef.current = cur;
   const [open, setOpen] = useState<{ d: number; s: number } | null>(null);
   const [lb, setLb] = useState<number | null>(null);
+  const [notes, setNotes] = useStored<Record<string, StopNotes>>('tripStopNotes', {});
   const navRef = useRef<HTMLDivElement>(null);
   const [h, setH] = useState(0);
   const first = useRef(true);
@@ -130,7 +133,7 @@ export default function PlanView({ active }: { active: boolean }) {
       </nav>
       </div>
       <div className="days" ref={daysRef} style={h ? { height: h } : undefined}>
-        {DAYS.map((d, i) => <DayPage key={d.id} day={d} index={i} onOpen={s => setOpen({ d: i, s })} />)}
+        {DAYS.map((d, i) => <DayPage key={d.id} day={d} index={i} notes={notes} onOpen={s => setOpen({ d: i, s })} />)}
       </div>
 
       <Sheet
@@ -140,25 +143,10 @@ export default function PlanView({ active }: { active: boolean }) {
         kicker={day && stop ? `${day.m}/${day.d} ${day.wk.split(' ')[0]} · ${stop[0]}` : ''}
         top={sheetPics.length ? <PhotoCarousel pics={sheetPics} onOpen={setLb} /> : null}
       >
-        {stop && day && (
-          <>
-            {stop[2] && <p className="lead">{stop[2]}</p>}
-            {stop[3] && (
-              <div className="card">
-                <div className="label">备选</div>
-                <p>{stop[3]}</p>
-              </div>
-            )}
-            {stop[4].length > 0 && (
-              <div className="actions">
-                {stop[4].map((place, k) => (
-                  <a key={place} className={`btn${k ? ' plain' : ''}`} href={amap(place, cityOf(day, open!.s))} target="_blank" rel="noopener noreferrer">
-                    <IconNav />{stop[4].length > 1 ? `高德导航：${place}` : '用高德导航'}
-                  </a>
-                ))}
-              </div>
-            )}
-          </>
+        {stop && day && open && (
+          <StopDetail key={`${day.id}:${open.s}`} stop={stop} city={cityOf(day, open.s)}
+            notes={notes[`${day.id}:${open.s}`] ?? {}}
+            onNotes={n => setNotes(all => ({ ...all, [`${day.id}:${open.s}`]: n }))} />
         )}
       </Sheet>
       <Lightbox pics={sheetPics} start={lb} onClose={closeLb} />
@@ -166,7 +154,7 @@ export default function PlanView({ active }: { active: boolean }) {
   );
 }
 
-function DayPage({ day, index, onOpen }: { day: Day; index: number; onOpen: (s: number) => void }) {
+function DayPage({ day, index, notes, onOpen }: { day: Day; index: number; notes: Record<string, StopNotes>; onOpen: (s: number) => void }) {
   const heroKey = HERO[day.id];
   const firstPhotoStop = day.stops.findIndex(s => s[5].length);
   return (
@@ -192,7 +180,12 @@ function DayPage({ day, index, onOpen }: { day: Day; index: number; onOpen: (s: 
                   <span className="main">
                     <span className="title">{s[1]}</span>
                     {s[2] && <span className="sub">{s[2]}</span>}
-                    {s[3] && <span className="tag"><IconAlt />有备选</span>}
+                    {(s[3] || noteCount(notes[`${day.id}:${k}`]) > 0) && (
+                      <span className="tags">
+                        {s[3] && <span className="tag alt"><IconAlt /><span>备选 · {s[3]}</span></span>}
+                        {noteCount(notes[`${day.id}:${k}`]) > 0 && <span className="tag mine">已记 {noteCount(notes[`${day.id}:${k}`])} 条</span>}
+                      </span>
+                    )}
                   </span>
                   {thumb ? <img className="thumb" src={`/img/${thumb}1.jpg`} alt={PH[thumb]} width={56} height={56} loading="lazy" decoding="async" /> : <Chevron />}
                 </button>

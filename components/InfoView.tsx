@@ -3,11 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CR, amap } from '@/lib/data';
 import { uid } from '@/lib/prep';
 import { startHash } from '@/lib/startHash';
-import { delFile, fileSize, getFile, putFile, seedInfo, shortDate, type Attach, type Flight, type Hotel, type Info } from '@/lib/info';
+import { blankEntry, delFile, fileSize, getFile, putFile, seedExtras, seedInfo, shortDate, type Attach, type Entry, type Flight, type Hotel, type Info, type Net } from '@/lib/info';
 import Sheet from './Sheet';
 import { useStored } from './useStored';
 import {
-  Chevron, ChevronLeft, IconBed, IconClose, IconCloud, IconCopy, IconDoc, IconLink, IconNav, IconPerson, IconPhone, IconPin, IconPlane, IconPlus, IconSearch, IconSwap,
+  Chevron, ChevronLeft, IconBed, IconClose, IconCloud, IconCopy, IconDoc, IconLink, IconNav, IconPerson, IconPhone, IconPin, IconPlane, IconPlus, IconSearch, IconSignal, IconSwap, IconTicket, IconTrain,
 } from './Icons';
 
 /* Pages: '' (home) · flights · flights/<id> · hotels · hotels/<id> · weather · me · sos. Each lives at #info/<page>, so the phone's back gesture works. */
@@ -40,7 +40,10 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
   const scrolls = useRef<Record<string, number>>({});
   const depth = useRef(0);
 
-  useEffect(() => { if (ready && !info) setInfo(seedInfo()); }, [ready, info, setInfo]);
+  useEffect(() => {
+    if (ready && !info) setInfo({ ...seedInfo(), ...seedExtras() });
+    else if (info && !info.tickets) setInfo({ ...info, ...seedExtras() });
+  }, [ready, info, setInfo]);
 
   useEffect(() => {
     let first = true;
@@ -92,14 +95,52 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
   const patchFlight = (id: string, v: Partial<Flight>) => setInfo(s => s && { ...s, flights: s.flights.map(f => (f.id === id ? { ...f, ...v } : f)) });
   const patchHotel = (id: string, v: Partial<Hotel>) => setInfo(s => s && { ...s, hotels: s.hotels.map(h => (h.id === id ? { ...h, ...v } : h)) });
 
-  if (!info) return <header className="largeTitle"><h1>速查</h1></header>;
+  if (!info || !info.tickets || !info.rides || !info.net) return <header className="largeTitle"><h1>速查</h1></header>;
 
   const [section, id] = path.split('/');
   const flights = [...info.flights].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const filled = ME.filter(([k]) => me[k]?.trim()).length;
   let page: React.ReactNode;
 
-  if (section === 'flights' && id) {
+  const tickets = info.tickets, rides = info.rides, net = info.net;
+  const sortE = (l: Entry[]) => [...l].sort((a, b) => ((a.date || '9') + a.time).localeCompare((b.date || '9') + b.time));
+  const listKey = section === 'tickets' ? 'tickets' : 'rides';
+  const patchEntry = (key: 'tickets' | 'rides', eid: string, v: Partial<Entry>) =>
+    setInfo(s => s && { ...s, [key]: (s[key] ?? []).map(e => (e.id === eid ? { ...e, ...v } : e)) });
+
+  if ((section === 'tickets' || section === 'rides') && id) {
+    const e = info[listKey]!.find(x => x.id === id);
+    page = e ? (
+      <EntryPage e={e} back={section === 'tickets' ? '门票' : '交通'} onBack={back} copy={copy} onPatch={v => patchEntry(listKey, e.id, v)}
+        onDelete={() => { e.attach.forEach(a => a.kind === 'file' && delFile(a.id)); setInfo(s => s && { ...s, [listKey]: (s[listKey] ?? []).filter(x => x.id !== e.id) }); back(); }} />
+    ) : <Missing onBack={back} />;
+  } else if (section === 'tickets' || section === 'rides') {
+    const list = sortE(section === 'tickets' ? tickets : rides);
+    page = (
+      <>
+        <SubNav title={section === 'tickets' ? '门票' : '交通'} back="速查" onBack={back} action={
+          <button className="navAction" aria-label="添加" onClick={() => {
+            const n = blankEntry();
+            setInfo(s => s && { ...s, [listKey]: [...(s[listKey] ?? []), n] });
+            open(`${section}/${n.id}`);
+          }}><IconPlus /></button>} />
+        <div className="page"><div className="inner cards">
+          {section === 'rides' && (
+            <div className="card tipCard">
+              <b>地铁 · 公交</b>
+              <p>支付宝 → 出行 → 地铁，先选好城市（杭州 / 上海 / 苏州）再开通乘车码，出发前开通好。</p>
+              <p>上海地铁也可以直接刷 Visa 感应卡进站。</p>
+              <p>打车：高德地图里直接叫车，或用滴滴。</p>
+            </div>
+          )}
+          {list.map(e => <EntryCard key={e.id} e={e} onOpen={() => open(`${section}/${e.id}`)} copy={copy} />)}
+          {list.length === 0 && <p className="empty">点右上角 + 添加</p>}
+        </div></div>
+      </>
+    );
+  } else if (section === 'net') {
+    page = <NetPage net={net} onBack={back} onPatch={v => setInfo(s => s && { ...s, net: { ...s.net!, ...v } })} />;
+  } else if (section === 'flights' && id) {
     const f = info.flights.find(x => x.id === id);
     page = f ? (
       <FlightPage f={f} onBack={back} onPatch={v => patchFlight(f.id, v)} copy={copy}
@@ -211,6 +252,8 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
       </>
     );
   } else {
+    const today = new Date().toISOString().slice(0, 10);
+    const nextTicket = sortE(tickets).find(t => t.date && t.date >= today);
     const next = flights.find(f => f.date && f.date >= new Date().toISOString().slice(0, 10)) ?? flights[0];
     page = (
       <>
@@ -219,9 +262,12 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
           <div className="tiles">
             <Tile icon={<IconPlane />} title="航班" sub={next ? [next.label, next.no, shortDate(next.date), next.time].filter(Boolean).join(' ') : '添加航班'} onClick={() => open('flights')} />
             <Tile icon={<IconBed />} title="酒店" sub={info.hotels.map(h => h.city).filter(Boolean).join(' · ') || '添加酒店'} onClick={() => open('hotels')} />
+            <Tile icon={<IconTicket />} title="门票" sub={`${tickets.length} 项${nextTicket ? ` · 下一个 ${shortDate(nextTicket.date)}` : ''}`} onClick={() => open('tickets')} />
+            <Tile icon={<IconTrain />} title="交通" sub={`${rides.length} 段车 · 地铁乘车码`} onClick={() => open('rides')} />
+            <Tile icon={<IconSignal />} title="网络" sub={net.provider || 'eSIM 和网络测试'} onClick={() => open('net')} />
             <Tile icon={<IconCloud />} title="天气" sub="杭州 · 上海 · 苏州" onClick={() => open('weather')} />
             <Tile icon={<IconPerson />} title="我的信息" sub={`已填 ${filled} / ${ME.length}`} onClick={() => open('me')} />
-            <Tile wide icon={<IconPhone />} title="紧急电话" sub="报警 110 · 急救 120 · 火警 119" onClick={() => open('sos')} />
+            <Tile icon={<IconPhone />} title="紧急电话" sub="110 · 120 · 119" onClick={() => open('sos')} />
           </div>
           <Converter />
         </div></div>
@@ -260,6 +306,133 @@ function SubNav({ title, back, onBack, action }: { title: string; back: string; 
 
 function Missing({ onBack }: { onBack: () => void }) {
   return (<><SubNav title="" back="返回" onBack={onBack} /><p className="empty">找不到这一项</p></>);
+}
+
+/* ---------- 门票 / 交通 entries ---------- */
+function EntryCard({ e, onOpen, copy }: { e: Entry; onOpen: () => void; copy: (t: string) => void }) {
+  return (
+    <article className="bigCard">
+      <button className="cardHead" onClick={onOpen}>
+        <span className="kicker tnum">{[shortDate(e.date), e.time].filter(Boolean).join(' · ') || '未定日期'}</span>
+        <span className="cardTitleRow"><b className="hotelName">{e.title || '新项目'}</b><Chevron className="chev" /></span>
+        {e.code && <span className="cardSub tnum">{e.code}</span>}
+        {e.note && <span className="cardNote">{e.note}</span>}
+      </button>
+      {(e.place || e.code) && (
+        <div className="quick">
+          {e.place && <a className="qBtn" href={amap(e.place, e.city)} target="_blank" rel="noopener noreferrer"><IconNav />高德导航</a>}
+          {e.code && <button className="qBtn" onClick={() => copy(e.code)}><IconCopy />复制订单号</button>}
+        </div>
+      )}
+      <AttachChips items={e.attach} />
+    </article>
+  );
+}
+
+function EntryPage({ e, back, onBack, onPatch, onDelete, copy }: { e: Entry; back: string; onBack: () => void; onPatch: (v: Partial<Entry>) => void; onDelete: () => void; copy: (t: string) => void }) {
+  const [edit, setEdit] = useState(!e.title);
+  return (
+    <>
+      <SubNav title={back} back={back} onBack={onBack} action={<button className="navAction text" onClick={() => setEdit(true)}>编辑</button>} />
+      <div className="page"><div className="inner">
+        <div className="hotelHead">
+          <span className="kicker tnum">{[shortDate(e.date), e.time].filter(Boolean).join(' · ')}</span>
+          <h2>{e.title || '新项目'}</h2>
+          {e.code && <p className="tnum">订单号 / 座位：{e.code}</p>}
+        </div>
+        <div className="actions">
+          {e.place && <a className="btn" href={amap(e.place, e.city)} target="_blank" rel="noopener noreferrer"><IconNav />高德导航：{e.place}</a>}
+          {e.code && <button className="btn plain" onClick={() => copy(e.code)}><IconCopy />复制订单号</button>}
+        </div>
+        {e.note && <div className="card noteCard"><p>{e.note}</p></div>}
+        <Attachments items={e.attach} onChange={attach => onPatch({ attach })} />
+      </div></div>
+      <Sheet open={edit} onClose={() => setEdit(false)} title="编辑">
+        <div className="group form">
+          <Field label="名称" value={e.title} ph="如 迪士尼门票 / G7512" onChange={title => onPatch({ title })} />
+          <Field label="日期" type="date" value={e.date} onChange={date => onPatch({ date })} />
+          <Field label="时间" type="time" value={e.time} onChange={time => onPatch({ time })} />
+          <Field label="订单号" value={e.code} ph="订单号、车次座位" onChange={code => onPatch({ code })} />
+          <Field label="城市" value={e.city} ph="导航用" onChange={city => onPatch({ city })} />
+          <Field label="地点" value={e.place} ph="导航用的地名" onChange={place => onPatch({ place })} />
+          <textarea className="textField" rows={3} placeholder="备注" value={e.note} onChange={ev => onPatch({ note: ev.target.value })} />
+        </div>
+        <div className="actions">
+          <button className="btn" onClick={() => setEdit(false)}>完成</button>
+          <button className="btn danger" onClick={() => { if (confirm('删除这一项和它的附件？')) onDelete(); }}>删除</button>
+        </div>
+      </Sheet>
+    </>
+  );
+}
+
+/* ---------- 网络: eSIM details + reachability test ---------- */
+const PROBES: { name: string; url: string; hint: string }[] = [
+  { name: '国内网站', url: 'https://www.baidu.com/favicon.ico', hint: '百度' },
+  { name: 'Google', url: 'https://www.google.com/favicon.ico', hint: 'Google 地图、Gmail' },
+  { name: 'WhatsApp', url: 'https://web.whatsapp.com/favicon.ico', hint: '和家里联系' },
+  { name: 'Instagram', url: 'https://www.instagram.com/favicon.ico', hint: '社交媒体' },
+];
+type Probe = 'wait' | 'ok' | 'fail';
+function ping(url: string, ms = 6000) {
+  return new Promise<number | null>(res => {
+    const t0 = performance.now();
+    const img = new Image();
+    const timer = setTimeout(() => { img.src = ''; res(null); }, ms);
+    img.onload = () => { clearTimeout(timer); res(Math.round(performance.now() - t0)); };
+    img.onerror = () => { clearTimeout(timer); res(null); };
+    img.src = `${url}?t=${Date.now()}`;
+  });
+}
+function NetPage({ net, onBack, onPatch }: { net: Net; onBack: () => void; onPatch: (v: Partial<Net>) => void }) {
+  const [res, setRes] = useState<Record<string, { s: Probe; ms?: number }>>({});
+  const [running, setRunning] = useState(false);
+  const run = async () => {
+    setRunning(true);
+    setRes(Object.fromEntries(PROBES.map(p => [p.name, { s: 'wait' as Probe }])));
+    await Promise.all(PROBES.map(async p => {
+      const ms = await ping(p.url);
+      setRes(r => ({ ...r, [p.name]: ms === null ? { s: 'fail' } : { s: 'ok', ms } }));
+    }));
+    setRunning(false);
+  };
+  let check = net.checkUrl.trim();
+  if (check && !/^https?:\/\//i.test(check)) check = `https://${check}`;
+  return (
+    <>
+      <SubNav title="网络" back="速查" onBack={onBack} />
+      <div className="page"><div className="inner">
+        <div className="section">
+          <h2>网络测试</h2>
+          <div className="group">
+            {PROBES.map(p => {
+              const r = res[p.name];
+              return (
+                <div key={p.name} className="row">
+                  <span className="main"><span className="title">{p.name}</span><span className="sub">{p.hint}</span></span>
+                  <span className={`probe ${r?.s ?? ''}`}>{!r ? '—' : r.s === 'wait' ? '测试中…' : r.s === 'ok' ? `能用 · ${r.ms} ms` : '打不开'}</span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="actions"><button className="btn" onClick={run} disabled={running}>{running ? '测试中…' : '测试现在的网络'}</button></div>
+          <p className="foot">Google、WhatsApp 打不开，多半是连了酒店 Wi-Fi 或国内网络：关掉 Wi-Fi 用 eSIM / 漫游流量再试。</p>
+        </div>
+        <div className="section">
+          <h2>我的 eSIM</h2>
+          <div className="group form" style={{ background: 'var(--card)' }}>
+            <Field label="卡 / 套餐" value={net.provider} ph="如 Airalo 中国 10GB" onChange={provider => onPatch({ provider })} />
+            <Field label="流量" value={net.plan} ph="10GB / 8 天" onChange={plan => onPatch({ plan })} />
+            <Field label="到期" type="date" value={net.until} onChange={until => onPatch({ until })} />
+            <Field label="查流量链接" value={net.checkUrl} ph="供应商的用量页面" onChange={checkUrl => onPatch({ checkUrl })} />
+            <textarea className="textField" rows={3} placeholder="备注（APN、激活方法、客服…）" value={net.note} onChange={e => onPatch({ note: e.target.value })} />
+          </div>
+          {check && <div className="actions"><a className="btn plain" href={check} target="_blank" rel="noopener noreferrer"><IconSignal />查剩余流量</a></div>}
+          <p className="foot">iPhone 也可以在 设置 → 蜂窝网络 里看这张 eSIM 用了多少。</p>
+        </div>
+      </div></div>
+    </>
+  );
 }
 
 /* ---------- flight ---------- */

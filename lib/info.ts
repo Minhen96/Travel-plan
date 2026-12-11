@@ -3,7 +3,30 @@ import { uid } from './prep';
 export type Attach = { id: string; kind: 'link' | 'file'; title: string; url?: string; type?: string; size?: number };
 export type Flight = { id: string; label: string; no: string; date: string; time: string; from: string; to: string; note: string; attach: Attach[] };
 export type Hotel = { id: string; city: string; name: string; dates: string; address: string; note: string; attach: Attach[] };
-export type Info = { v: 1; flights: Flight[]; hotels: Hotel[] };
+export type Entry = { id: string; title: string; date: string; time: string; city: string; place: string; code: string; note: string; attach: Attach[] };
+export type Net = { provider: string; plan: string; until: string; checkUrl: string; note: string };
+export type Info = { v: 1; flights: Flight[]; hotels: Hotel[]; tickets?: Entry[]; rides?: Entry[]; net?: Net };
+
+const entry = (v: Partial<Entry>): Entry => ({ id: uid(), title: '', date: '', time: '', city: '', place: '', code: '', note: '', attach: [], ...v });
+export const blankEntry = () => entry({});
+
+/** 门票 / 交通 / 网络 — added to stores made before these pages existed. */
+export function seedExtras(): Required<Pick<Info, 'tickets' | 'rides' | 'net'>> {
+  return {
+    tickets: [
+      entry({ title: '灵隐飞来峰 · 下午场', date: '2026-12-31', time: '11:00', city: '杭州', place: '灵隐寺', note: '小程序「杭州灵隐飞来峰」预约，12/24 8:00 开放；一个手机号最多 5 人。带护照原件。' }),
+      entry({ title: '上海博物馆东馆', date: '2027-01-03', city: '上海', place: '上海博物馆东馆', note: '小程序「上海博物馆参观预约」，12/27 起可约。带护照。' }),
+      entry({ title: '黄浦江夜游船', date: '2027-01-03', time: '18:30', city: '上海', note: '携程买，选夜航。' }),
+      entry({ title: '上海迪士尼', date: '2027-01-05', city: '上海', place: '上海迪士尼乐园', note: '官方 App 买，实名护照；12/29 23:59 前可全额退。' }),
+    ],
+    rides: [
+      entry({ title: '高铁 杭州东 → 上海虹桥', date: '2027-01-01', time: '15:00', city: '杭州', place: '杭州东站', note: '12/18 开售，12306 设提醒，没抢到就候补。刷护照进站，走人工通道。' }),
+      entry({ title: '高铁 上海站 → 苏州站', date: '2027-01-04', city: '上海', place: '上海站', note: '12/21 开售。' }),
+      entry({ title: '高铁 苏州站 → 上海站', date: '2027-01-04', time: '20:30', city: '苏州', place: '苏州站', note: '20:30 左右的车，和去程一起买。' }),
+    ],
+    net: { provider: '', plan: '', until: '', checkUrl: '', note: '' },
+  };
+}
 
 /** First run: the trip's known flights and hotels. */
 export function seedInfo(): Info {

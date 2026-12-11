@@ -359,3 +359,45 @@ dialog.driver[open] { display: flex; }
 .fxField:focus-within { box-shadow: 0 0 0 2px var(--accent); }
 .fxSwap { width: 22px; height: 22px; color: var(--ink-3); rotate: 90deg; }
 .linkBtn { border: 0; background: none; color: var(--accent); font-size: 13px; padding: 4px 2px; }
+.tipCard { background: var(--card); margin-top: 0; }
+.tipCard b { display: block; font-size: 15px; margin-bottom: 4px; }
+.tipCard p { font-size: 15px; color: var(--ink-2); margin: 2px 0 0; }
+.probe { font-size: 15px; color: var(--ink-3); white-space: nowrap; }
+.probe.ok { color: var(--ok); font-weight: 600; }
+.probe.fail { color: var(--danger); font-weight: 600; }
+
+/* ---------- stop sheet v2 ---------- */
+.placeDesc { margin: 8px 0 0; font-size: 16px; line-height: 1.55; color: var(--ink-2); }
+.tipBox { display: flex; gap: 10px; align-items: flex-start; background: var(--bg); border-radius: var(--r-card); padding: 12px 14px; margin-top: 14px; }
+.tipIcon { flex: none; width: 20px; height: 20px; color: var(--accent); margin-top: 1px; }
+.tipBox p { margin: 0; font-size: 15px; line-height: 1.5; }
+.planB { margin-top: 14px; border-radius: var(--r-card); padding: 12px 14px 14px; background: color-mix(in srgb, var(--accent) 8%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
+.planBHead { display: flex; align-items: center; gap: 6px; color: var(--accent); }
+.planBHead svg { width: 16px; height: 16px; }
+.planBHead b { font-size: 14px; }
+.planBHead span { font-size: 12px; color: var(--ink-2); margin-left: 4px; }
+.planBMain { margin: 6px 0 0; font-size: 17px; font-weight: 600; line-height: 1.4; }
+.planBNav { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chipLink { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 600; color: var(--accent); background: var(--card); border-radius: 999px; padding: 7px 12px; }
+.chipLink svg { width: 14px; height: 14px; }
+.planBItem { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 15px; }
+.planBItem span { flex: 1; }
+.planBItem button { border: 0; background: none; color: var(--ink-3); width: 32px; height: 32px; display: grid; place-items: center; }
+.planBItem button svg { width: 10px; height: 10px; }
+.ourPlan { margin-top: 22px; }
+.ourPlan h3 { margin: 0 0 4px; font-size: 20px; font-weight: 700; }
+.noteList { margin-top: 12px; }
+.noteTitle { font-size: 13px; color: var(--ink-2); margin: 0 0 6px 4px; }
+.ourPlan .group { background: var(--bg); }
+.noteRow { padding: 0 6px 0 16px; min-height: 46px; }
+.noteRow .dot { flex: none; width: 6px; height: 6px; border-radius: 999px; background: var(--accent); }
+.noteRow .title { font-size: 16px; }
+.noteRow + .row::before, .noteRow + .noteRow::before { left: 34px !important; }
+.ourPlan .foot { margin: 8px 4px 0; font-size: 13px; color: var(--ink-2); }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.tags .tag { margin-top: 0; }
+.tag.alt { max-width: 100%; background: color-mix(in srgb, var(--accent) 9%, transparent); border-radius: 999px; padding: 2px 9px 2px 7px; }
+.tag.alt span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tag.alt svg { flex: none; width: 13px; height: 13px; }
+.tag.mine { color: var(--ink-2); background: var(--fill); border-radius: 999px; padding: 2px 9px; }
+.quick > :only-child { grid-column: 1 / -1; flex-direction: row; min-height: 48px; font-size: 15px; }

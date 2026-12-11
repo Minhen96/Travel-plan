@@ -25,7 +25,14 @@ export default function Sheet({
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    const onCloseEv = () => onClose();
+    const onCloseEv = () => {
+      // a tap outside closes the sheet; don't let that same tap open whatever is underneath
+      const until = performance.now() + 450;
+      const swallow = (e: Event) => { if (performance.now() < until) { e.preventDefault(); e.stopPropagation(); } };
+      document.addEventListener('click', swallow, true);
+      setTimeout(() => document.removeEventListener('click', swallow, true), 500);
+      onClose();
+    };
     d.addEventListener('close', onCloseEv);
     // light-dismiss fallback where closedby is unsupported (Safari)
     let pressedOutside = false;

@@ -77,3 +77,15 @@ export const IconSwap = (p: P) => (
 export const IconSearch = (p: P) => (
   <svg viewBox="0 0 28 28" strokeWidth={1.9} {...base} {...p}><circle cx="12.5" cy="12.5" r="6.5" /><path d="M17.5 17.5l5 5" /></svg>
 );
+export const IconTicket = (p: P) => (
+  <svg viewBox="0 0 28 28" strokeWidth={1.8} {...base} {...p}><path d="M4.5 9.5V7.5a1.5 1.5 0 0 1 1.5-1.5h16a1.5 1.5 0 0 1 1.5 1.5v2a3 3 0 0 0 0 6v2a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5v-2a3 3 0 0 0 0-6z" transform="translate(0 2)" /><path d="M17 8.5v2M17 13.5v2M17 18.5v2" /></svg>
+);
+export const IconTrain = (p: P) => (
+  <svg viewBox="0 0 28 28" strokeWidth={1.8} {...base} {...p}><rect x="7" y="4" width="14" height="16" rx="4" /><path d="M7 13h14M10.5 17h.01M17.5 17h.01M10 20l-2.5 4M18 20l2.5 4" /></svg>
+);
+export const IconSignal = (p: P) => (
+  <svg viewBox="0 0 28 28" strokeWidth={2} {...base} {...p}><path d="M6 21v-2M11 21v-5M16 21v-8M21 21V7" /></svg>
+);
+export const IconBulb = (p: P) => (
+  <svg viewBox="0 0 28 28" strokeWidth={1.8} {...base} {...p}><path d="M10.5 18.5c0-2-3-3.6-3-7.5a6.5 6.5 0 0 1 13 0c0 3.9-3 5.5-3 7.5zM11 22h6" /></svg>
+);
