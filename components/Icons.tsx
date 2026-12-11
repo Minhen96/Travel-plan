@@ -68,3 +68,12 @@ export const IconLink = (p: P) => (
 export const IconDoc = (p: P) => (
   <svg viewBox="0 0 28 28" strokeWidth={1.8} {...base} {...p}><path d="M16 4.5H9a2.5 2.5 0 0 0-2.5 2.5v14A2.5 2.5 0 0 0 9 23.5h10a2.5 2.5 0 0 0 2.5-2.5V10z" /><path d="M16 4.5V10h5.5M10.5 15h7M10.5 18.5h5" /></svg>
 );
+export const IconPin = (p: P) => (
+  <svg viewBox="0 0 28 28" strokeWidth={1.8} {...base} {...p}><path d="M14 24s7.5-6.6 7.5-12.5a7.5 7.5 0 0 0-15 0C6.5 17.4 14 24 14 24z" /><circle cx="14" cy="11.5" r="2.6" /></svg>
+);
+export const IconSwap = (p: P) => (
+  <svg viewBox="0 0 28 28" strokeWidth={1.9} {...base} {...p}><path d="M9 6v16M5 10l4-4 4 4M19 22V6M15 18l4 4 4-4" /></svg>
+);
+export const IconSearch = (p: P) => (
+  <svg viewBox="0 0 28 28" strokeWidth={1.9} {...base} {...p}><circle cx="12.5" cy="12.5" r="6.5" /><path d="M17.5 17.5l5 5" /></svg>
+);

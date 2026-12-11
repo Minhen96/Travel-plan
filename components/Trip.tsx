@@ -16,6 +16,7 @@ const TABS: { id: Tab; label: string; Icon: (p: { className?: string }) => React
 export default function Trip() {
   const [tab, setTab] = useState<Tab>('plan');
   const [barsHidden, setBarsHidden] = useState(false);
+  const [infoRoot, setInfoRoot] = useState(0);
   const scrollByTab = useRef<Partial<Record<Tab, number>>>({});
 
   useEffect(() => {
@@ -56,7 +57,11 @@ export default function Trip() {
   }, [tab]);
 
   const pick = (t: Tab) => {
-    if (t === tab) { scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (t === tab) {
+      if (t === 'info' && location.hash !== '#info') setInfoRoot(n => n + 1);
+      else scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     scrollByTab.current[tab] = scrollY;
     setTab(t);
     if (t === 'prep') history.replaceState(null, '', '#prep');
@@ -67,7 +72,7 @@ export default function Trip() {
       <div className="statusFill" aria-hidden />
       <main className="screen" hidden={tab !== 'prep'}><PrepView /></main>
       <main className="screen" hidden={tab !== 'plan'}><PlanView active={tab === 'plan'} /></main>
-      <main className="screen" hidden={tab !== 'info'}><InfoView active={tab === 'info'} /></main>
+      <main className="screen" hidden={tab !== 'info'}><InfoView active={tab === 'info'} rootSignal={infoRoot} /></main>
       <nav className="tabbar" aria-label="主菜单">
         {TABS.map(({ id, label, Icon }) => (
           <button key={id} className="tab" aria-current={tab === id ? 'page' : undefined} onClick={() => pick(id)}>

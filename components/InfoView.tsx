@@ -1,13 +1,13 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { amap } from '@/lib/data';
+import { CR, amap } from '@/lib/data';
 import { uid } from '@/lib/prep';
 import { startHash } from '@/lib/startHash';
 import { delFile, fileSize, getFile, putFile, seedInfo, shortDate, type Attach, type Flight, type Hotel, type Info } from '@/lib/info';
 import Sheet from './Sheet';
 import { useStored } from './useStored';
 import {
-  Chevron, ChevronLeft, IconBed, IconClose, IconCloud, IconCopy, IconDoc, IconLink, IconNav, IconPerson, IconPhone, IconPlane, IconPlus,
+  Chevron, ChevronLeft, IconBed, IconClose, IconCloud, IconCopy, IconDoc, IconLink, IconNav, IconPerson, IconPhone, IconPin, IconPlane, IconPlus, IconSearch, IconSwap,
 } from './Icons';
 
 /* Pages: '' (home) · flights · flights/<id> · hotels · hotels/<id> · weather · me · sos. Each lives at #info/<page>, so the phone's back gesture works. */
@@ -27,8 +27,12 @@ const WEATHER = [
   { city: '苏州', t: '1–8°', note: '和杭州差不多', href: 'https://www.weather.com.cn/weather/101190401.shtml' },
 ];
 const SOS: [string, string][] = [['报警', '110'], ['急救', '120'], ['火警', '119']];
+const COVER: Record<string, string> = { 杭州: 'hubin1', 上海: 'northbund1', 苏州: 'pingjiang1' };
+const gmap = (h: Hotel) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([h.name, h.address].filter(Boolean).join(' '))}`;
+const fullAddress = (h: Hotel) => [h.address, h.name].filter(Boolean).join(' ');
+const flightStatus = (f: Flight) => `https://www.google.com/search?q=${encodeURIComponent(`${f.no} ${f.date} flight status`)}`;
 
-export default function InfoView({ active }: { active: boolean }) {
+export default function InfoView({ active, rootSignal }: { active: boolean; rootSignal: number }) {
   const [info, setInfo, ready] = useStored<Info | null>('tripInfo2', null);
   const [me, setMe] = useStored<Record<string, string>>('tripMe', {});
   const [path, setPath] = useState('');
@@ -55,6 +59,15 @@ export default function InfoView({ active }: { active: boolean }) {
     addEventListener('hashchange', read);
     return () => { removeEventListener('popstate', read); removeEventListener('hashchange', read); };
   }, []);
+  // tapping the 速查 tab again goes back to the 速查 home
+  const firstSignal = useRef(rootSignal);
+  useEffect(() => {
+    if (rootSignal === firstSignal.current) return;
+    depth.current = 0;
+    history.replaceState(null, '', '#info');
+    setPath('');
+    scrollTo(0, 0);
+  }, [rootSignal]);
   // coming back to this tab: put the sub-page back in the address bar
   useEffect(() => { if (active) history.replaceState(null, '', path ? `#info/${path}` : '#info'); }, [active, path]);
 
@@ -107,19 +120,25 @@ export default function InfoView({ active }: { active: boolean }) {
             setInfo(s => s && { ...s, flights: [...s.flights, { id: nid, label: '', no: '', date: '', time: '', from: '', to: '', note: '', attach: [] }] });
             open(`flights/${nid}`);
           }}><IconPlus /></button>} />
-        <div className="page"><div className="inner">
-          <div className="section"><div className="group">
-            {flights.map(f => (
-              <button key={f.id} className="row" onClick={() => open(`flights/${f.id}`)}>
-                <span className="main">
-                  <span className="title">{[f.label, f.no || '未填航班号'].filter(Boolean).join(' · ')}</span>
-                  <span className="sub tnum">{[shortDate(f.date), f.time, [f.from, f.to].filter(Boolean).join(' → ')].filter(Boolean).join(' · ') || '点开填写'}</span>
+        <div className="page"><div className="inner cards">
+          {flights.map(f => (
+            <article key={f.id} className="bigCard">
+              <button className="cardHead" onClick={() => open(`flights/${f.id}`)}>
+                <span className="kicker">{[f.label, shortDate(f.date)].filter(Boolean).join(' · ') || '新航班'}</span>
+                <span className="cardTitleRow"><b className="flightNo tnum">{f.no || '未填航班号'}</b><Chevron className="chev" /></span>
+                <span className="passRoute">
+                  <span>{f.from || '—'}</span><IconPlane className="passPlane" /><span>{f.to || '—'}</span>
                 </span>
-                {f.attach.length > 0 && <span className="value tnum">{f.attach.length}</span>}
-                <Chevron className="chev" />
+                {f.time && <span className="passTime tnum">起飞 {f.time}</span>}
+                {f.note && <span className="cardNote">{f.note}</span>}
               </button>
-            ))}
-          </div></div>
+              <div className="quick">
+                <button className="qBtn" disabled={!f.no} onClick={() => copy(f.no)}><IconCopy />复制航班号</button>
+                <a className="qBtn" href={f.no ? flightStatus(f) : undefined} aria-disabled={!f.no} target="_blank" rel="noopener noreferrer"><IconSearch />航班动态</a>
+              </div>
+              <AttachChips items={f.attach} />
+            </article>
+          ))}
         </div></div>
       </>
     );
@@ -132,19 +151,8 @@ export default function InfoView({ active }: { active: boolean }) {
             setInfo(s => s && { ...s, hotels: [...s.hotels, { id: nid, city: '', name: '', dates: '', address: '', note: '', attach: [] }] });
             open(`hotels/${nid}`);
           }}><IconPlus /></button>} />
-        <div className="page"><div className="inner">
-          <div className="section"><div className="group">
-            {info.hotels.map(h => (
-              <button key={h.id} className="row" onClick={() => open(`hotels/${h.id}`)}>
-                <span className="main">
-                  <span className="title">{[h.city, h.name.replace(/（.*）/, '')].filter(Boolean).join(' · ') || '新酒店'}</span>
-                  <span className="sub">{h.dates || '点开填写'}</span>
-                </span>
-                {h.attach.length > 0 && <span className="value tnum">{h.attach.length}</span>}
-                <Chevron className="chev" />
-              </button>
-            ))}
-          </div></div>
+        <div className="page"><div className="inner cards">
+          {info.hotels.map(h => <HotelCard key={h.id} h={h} onOpen={() => open(`hotels/${h.id}`)} copy={copy} />)}
         </div></div>
       </>
     );
@@ -215,6 +223,7 @@ export default function InfoView({ active }: { active: boolean }) {
             <Tile icon={<IconPerson />} title="我的信息" sub={`已填 ${filled} / ${ME.length}`} onClick={() => open('me')} />
             <Tile wide icon={<IconPhone />} title="紧急电话" sub="报警 110 · 急救 120 · 火警 119" onClick={() => open('sos')} />
           </div>
+          <Converter />
         </div></div>
       </>
     );
@@ -297,8 +306,6 @@ function FlightPage({ f, onBack, onPatch, onDelete, copy }: { f: Flight; onBack:
 /* ---------- hotel ---------- */
 function HotelPage({ h, onBack, onPatch, onDelete, copy }: { h: Hotel; onBack: () => void; onPatch: (v: Partial<Hotel>) => void; onDelete: () => void; copy: (t: string) => void }) {
   const [edit, setEdit] = useState(!h.name);
-  const [driver, setDriver] = useState(false);
-  const full = [h.address, h.name].filter(Boolean).join(' ');
   return (
     <>
       <SubNav title={h.city || '酒店'} back="酒店" onBack={onBack} action={<button className="navAction text" onClick={() => setEdit(true)}>编辑</button>} />
@@ -312,8 +319,8 @@ function HotelPage({ h, onBack, onPatch, onDelete, copy }: { h: Hotel; onBack: (
           <div className="actions">
             <a className="btn" href={amap(h.name, h.city)} target="_blank" rel="noopener noreferrer"><IconNav />用高德导航</a>
             <div className="btnRow">
-              <button className="btn plain" onClick={() => setDriver(true)}>给司机看</button>
-              <button className="btn plain" onClick={() => copy(full)}><IconCopy />复制地址</button>
+              <a className="btn plain" href={gmap(h)} target="_blank" rel="noopener noreferrer"><IconPin />Google 地图</a>
+              <button className="btn plain" onClick={() => copy(fullAddress(h))}><IconCopy />复制地址</button>
             </div>
           </div>
         )}
@@ -335,29 +342,7 @@ function HotelPage({ h, onBack, onPatch, onDelete, copy }: { h: Hotel; onBack: (
         </div>
       </Sheet>
 
-      <DriverCard open={driver} onClose={() => setDriver(false)} lines={[h.name, h.address]} />
     </>
-  );
-}
-
-/** Full screen, big text: hand the phone to the taxi driver. */
-function DriverCard({ open, onClose, lines }: { open: boolean; onClose: () => void; lines: string[] }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-    const c = () => onClose();
-    d.addEventListener('close', c);
-    return () => d.removeEventListener('close', c);
-  }, [open, onClose]);
-  return (
-    <dialog ref={ref} className="driver" aria-label="给司机看" onClick={() => ref.current?.close()}>
-      <p className="driverHint">师傅您好，我要去：</p>
-      {lines.filter(Boolean).map(l => <p key={l} className="driverLine">{l}</p>)}
-      <p className="driverClose">点任意处关闭</p>
-    </dialog>
   );
 }
 
@@ -371,11 +356,9 @@ function Field({ label, value, onChange, ph, type = 'text' }: { label: string; v
 }
 
 /* ---------- attachments: links and files (PDF / images) ---------- */
-function Attachments({ items, onChange }: { items: Attach[]; onChange: (a: Attach[]) => void }) {
+/** Object URLs for an item's stored files, released when the item goes away. */
+function useFileUrls(items: Attach[]) {
   const [urls, setUrls] = useState<Record<string, string>>({});
-  const [adding, setAdding] = useState(false);
-  const [link, setLink] = useState({ title: '', url: '' });
-  const [busy, setBusy] = useState(false);
   const fileIds = items.filter(a => a.kind === 'file').map(a => a.id).join();
 
   useEffect(() => {
@@ -391,6 +374,125 @@ function Attachments({ items, onChange }: { items: Attach[]; onChange: (a: Attac
     })();
     return () => { live = false; made.forEach(u => URL.revokeObjectURL(u)); };
   }, [fileIds]);
+  return urls;
+}
+
+const hrefOf = (a: Attach, urls: Record<string, string>) => (a.kind === 'link' ? a.url : urls[a.id]);
+
+/** Attachments as one-tap chips on the list cards. */
+function AttachChips({ items }: { items: Attach[] }) {
+  const urls = useFileUrls(items);
+  if (!items.length) return null;
+  return (
+    <div className="attChips">
+      {items.map(a => (
+        <a key={a.id} className="attChip" href={hrefOf(a, urls)} aria-disabled={!hrefOf(a, urls)} target="_blank" rel="noopener noreferrer">
+          {a.kind === 'link' ? <IconLink /> : <IconDoc />}<span>{a.title}</span>
+        </a>
+      ))}
+    </div>
+  );
+}
+
+function HotelCard({ h, onOpen, copy }: { h: Hotel; onOpen: () => void; copy: (t: string) => void }) {
+  const cover = COVER[h.city];
+  return (
+    <article className="bigCard">
+      {cover && (
+        <button className="cardCover" onClick={onOpen} tabIndex={-1} aria-hidden>
+          <img src={`/img/${cover}.jpg`} alt="" width={508} height={339} loading="lazy" decoding="async" />
+          <span className="coverCity">{h.city}</span>
+        </button>
+      )}
+      <button className="cardHead" onClick={onOpen}>
+        <span className="kicker">{h.dates || (cover ? '' : h.city)}</span>
+        <span className="cardTitleRow"><b className="hotelName">{h.name || '新酒店'}</b><Chevron className="chev" /></span>
+        {h.address && <span className="cardSub">{h.address}</span>}
+      </button>
+      {h.name && (
+        <div className="quick three">
+          <a className="qBtn" href={amap(h.name, h.city)} target="_blank" rel="noopener noreferrer"><IconNav />高德</a>
+          <a className="qBtn" href={gmap(h)} target="_blank" rel="noopener noreferrer"><IconPin />Google</a>
+          <button className="qBtn" onClick={() => copy(fullAddress(h))}><IconCopy />复制地址</button>
+        </div>
+      )}
+      <AttachChips items={h.attach} />
+      {cover && CR[cover] && <span className="cardCredit">{`${h.city}一带 · 照片 ${CR[cover]} · Wikimedia Commons`}</span>}
+    </article>
+  );
+}
+
+/* ---------- RM ⇄ ¥ ---------- */
+type Rate = { rate: number; date: string; at: number };
+function Converter() {
+  const [rate, setRate] = useStored<Rate | null>('tripRate', null);
+  const [rm, setRm] = useState('100');
+  const [cny, setCny] = useState('');
+  const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle');
+  const ready = useRef(false);
+
+  const load = useCallback(async () => {
+    setState('loading');
+    try {
+      const r = await fetch('https://api.frankfurter.dev/v1/latest?from=MYR&to=CNY', { cache: 'no-store' });
+      const j = await r.json();
+      if (!j?.rates?.CNY) throw new Error('no rate');
+      setRate({ rate: j.rates.CNY, date: j.date, at: Date.now() });
+      setState('idle');
+    } catch {
+      try { // second source
+        const r = await fetch('https://open.er-api.com/v6/latest/MYR', { cache: 'no-store' });
+        const j = await r.json();
+        if (!j?.rates?.CNY) throw new Error('no rate');
+        setRate({ rate: j.rates.CNY, date: new Date(j.time_last_update_unix * 1000).toISOString().slice(0, 10), at: Date.now() });
+        setState('idle');
+      } catch { setState('error'); }
+    }
+  }, [setRate]);
+
+  useEffect(() => {
+    if (ready.current) return;
+    ready.current = true;
+    const t = setTimeout(() => {
+      const saved = (() => { try { return JSON.parse(localStorage.getItem('tripRate') || 'null') as Rate | null; } catch { return null; } })();
+      if (!saved || Date.now() - saved.at > 3 * 3600e3) load();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [load]);
+
+  const r = rate?.rate ?? 0;
+  const fmt = (n: number) => (Number.isFinite(n) ? String(Math.round(n * 100) / 100) : '');
+  useEffect(() => { if (r && rm !== '' && cny === '') setCny(fmt(parseFloat(rm) * r)); /* first fill */ // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [r]);
+
+  return (
+    <div className="section">
+      <h2>汇率换算</h2>
+      <div className="fx">
+        <label className="fxField">
+          <span>RM</span>
+          <input inputMode="decimal" value={rm} placeholder="0" onChange={e => { setRm(e.target.value); setCny(r && e.target.value ? fmt(parseFloat(e.target.value) * r) : ''); }} />
+        </label>
+        <IconSwap className="fxSwap" />
+        <label className="fxField">
+          <span>¥</span>
+          <input inputMode="decimal" value={cny} placeholder="0" onChange={e => { setCny(e.target.value); setRm(r && e.target.value ? fmt(parseFloat(e.target.value) / r) : ''); }} />
+        </label>
+      </div>
+      <p className="foot">
+        {r ? `1 RM = ¥${r.toFixed(4)} · ¥1 = RM${(1 / r).toFixed(4)} · ${rate!.date} 汇率` : state === 'loading' ? '正在取汇率…' : '还没有汇率'}
+        {state === 'error' && '（没网，用上次的）'}
+        {' '}<button className="linkBtn" onClick={load} disabled={state === 'loading'}>刷新</button>
+      </p>
+    </div>
+  );
+}
+
+function Attachments({ items, onChange }: { items: Attach[]; onChange: (a: Attach[]) => void }) {
+  const urls = useFileUrls(items);
+  const [adding, setAdding] = useState(false);
+  const [link, setLink] = useState({ title: '', url: '' });
+  const [busy, setBusy] = useState(false);
 
   const addFiles = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -425,7 +527,7 @@ function Attachments({ items, onChange }: { items: Attach[]; onChange: (a: Attac
       <h2>订单和文件</h2>
       <div className="group">
         {items.map(a => {
-          const href = a.kind === 'link' ? a.url : urls[a.id];
+          const href = hrefOf(a, urls);
           let sub = '';
           if (a.kind === 'link') { try { sub = new URL(a.url!).hostname.replace(/^www\./, ''); } catch { sub = a.url ?? ''; } }
           else sub = `${a.type === 'application/pdf' ? 'PDF' : a.type?.startsWith('image/') ? '图片' : '文件'} · ${fileSize(a.size)}`;
