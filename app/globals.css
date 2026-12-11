@@ -481,3 +481,8 @@ dialog.stopModal[open] { opacity: 1; scale: 1; }
 .smBody { padding: 0 16px 20px; }
 .smBody.stopPage { padding-top: 0; }
 dialog.stopModal .stopTabs { top: 52px; }
+.smClose { position: sticky; top: 0; z-index: 7; height: 0; display: flex; justify-content: flex-end; }
+.smClose .close { margin: 22px 26px 0 0; background: rgb(0 0 0 / .45); color: #fff; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.smBody.stopPage { padding-top: 12px; }
+dialog.stopModal .stopTabs { top: 8px; }
+.stopPhotos .slide { border-radius: 14px; }

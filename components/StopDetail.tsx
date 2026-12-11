@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { amap, pics, type Day } from '@/lib/data';
 import { DESC } from '@/lib/places';
 import { PhotoCarousel } from './Photos';
-import { ChevronLeft, ChevronRight, IconAlt, IconBulb, IconClose, IconNav, IconPlus } from './Icons';
+import { IconAlt, IconBulb, IconClose, IconNav, IconPlus } from './Icons';
 
 export type StopNotes = { do?: string[]; eat?: string[]; warn?: string[]; alt?: string[] };
 export type NoteKey = keyof StopNotes;
@@ -63,7 +63,7 @@ export default function StopModal(props: {
   );
 }
 
-function StopBody({ day, index, city, notes, onNotes, onStep, onPhoto }: {
+function StopBody({ day, index, city, notes, onNotes, onPhoto }: {
   day: Day; index: number; city: string; notes: StopNotes; onNotes: (n: StopNotes) => void;
   onStep: (to: number) => void; onPhoto: (i: number) => void;
 }) {
@@ -77,19 +77,10 @@ function StopBody({ day, index, city, notes, onNotes, onStep, onPhoto }: {
   const altCount = (alt ? 1 : 0) + (notes.alt?.length ?? 0);
   const add = (k: NoteKey, text: string) => onNotes({ ...notes, [k]: [...(notes[k] ?? []), text] });
   const remove = (k: NoteKey, i: number) => onNotes({ ...notes, [k]: (notes[k] ?? []).filter((_, j) => j !== i) });
-  const last = day.stops.length - 1;
 
   return (
     <>
-      <div className="smHead">
-        <div className="stepper">
-          <button className="navAction" aria-label="上一站" disabled={index <= 0} onClick={() => onStep(index - 1)}><ChevronLeft /></button>
-          <button className="navAction" aria-label="下一站" disabled={index >= last} onClick={() => onStep(index + 1)}><ChevronRight /></button>
-        </div>
-        <span className="smCount tnum">{`第 ${index + 1} / ${last + 1} 站`}</span>
-        <form method="dialog"><button className="close" aria-label="关闭"><IconClose /></button></form>
-      </div>
-
+      <form method="dialog" className="smClose"><button className="close" aria-label="关闭"><IconClose /></button></form>
       <div className="smBody stopPage">
         {photos.length > 0 && <div className="stopPhotos"><PhotoCarousel pics={pics(photos)} onOpen={onPhoto} /></div>}
 
