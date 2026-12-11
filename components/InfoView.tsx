@@ -637,7 +637,6 @@ const WxIcon = ({ code, className }: { code: number; className?: string }) =>
 function Weather() {
   const [store, setStore] = useStored<WxStore | null>('tripWx', null);
   const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle');
-  const [idx, setIdx] = useState(0);
   const track = useRef<HTMLDivElement>(null);
   const started = useRef(false);
 
@@ -678,18 +677,6 @@ function Weather() {
     return () => clearTimeout(t);
   }, [load]);
 
-  useEffect(() => {
-    const el = track.current;
-    if (!el) return;
-    const on = () => setIdx(Math.round(el.scrollLeft / ((el.children[0] as HTMLElement)?.offsetWidth + 10 || 1)));
-    el.addEventListener('scroll', on, { passive: true });
-    return () => el.removeEventListener('scroll', on);
-  }, []);
-
-  const go = (k: number) => {
-    const el = track.current, c = el?.children[k] as HTMLElement | undefined;
-    if (el && c) el.scrollTo({ left: c.offsetLeft - el.offsetLeft - 16, behavior: 'smooth' });
-  };
   const at = store ? new Date(store.at) : null;
 
   return (
@@ -717,9 +704,6 @@ function Weather() {
             </a>
           );
         })}
-      </div>
-      <div className="dots">
-        {CITIES.map((c, k) => <button key={c.city} className="dot" aria-label={c.city} aria-current={k === idx} onClick={() => go(k)} />)}
       </div>
     </div>
   );
@@ -770,7 +754,11 @@ function Converter() {
 
   return (
     <div className="section">
-      <h2>汇率换算</h2>
+      <div className="sectionHead">
+        <h2>汇率换算</h2>
+        <span className="sectionMeta">{state === 'loading' ? '更新中…' : state === 'error' ? '没网，用上次的' : rate ? `${rate.date} 汇率` : ''}</span>
+        <button className="iconBtn" aria-label="重新获取汇率" onClick={load} disabled={state === 'loading'}><IconRefresh className={state === 'loading' ? 'spin' : undefined} /></button>
+      </div>
       <div className="fx">
         <label className="fxField">
           <span>RM</span>
@@ -782,11 +770,7 @@ function Converter() {
           <input inputMode="decimal" value={cny} placeholder="0" onChange={e => { setCny(e.target.value); setRm(r && e.target.value ? fmt(parseFloat(e.target.value) / r) : ''); }} />
         </label>
       </div>
-      <p className="foot">
-        {r ? `1 RM = ¥${r.toFixed(4)} · ¥1 = RM${(1 / r).toFixed(4)} · ${rate!.date} 汇率` : state === 'loading' ? '正在取汇率…' : '还没有汇率'}
-        {state === 'error' && '（没网，用上次的）'}
-        {' '}<button className="linkBtn" onClick={load} disabled={state === 'loading'}>刷新</button>
-      </p>
+      {r > 0 && <p className="foot tnum">{`1 RM = ¥${r.toFixed(4)} · ¥1 = RM${(1 / r).toFixed(4)}`}</p>}
     </div>
   );
 }

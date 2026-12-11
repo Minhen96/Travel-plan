@@ -4,7 +4,7 @@ import { DAYS, HERO, PH, cityLabel, cityOf, pics, type Day } from '@/lib/data';
 import { startHash } from '@/lib/startHash';
 import { Lightbox } from './Photos';
 import { Chevron, IconAlt } from './Icons';
-import StopPage, { noteCount, type StopNotes } from './StopDetail';
+import StopModal, { noteCount, type StopNotes } from './StopDetail';
 import { useStored } from './useStored';
 
 const dayIndex = (id: string) => DAYS.findIndex(d => d.id === id.split('/')[0]);
@@ -31,30 +31,16 @@ export default function PlanView({ active, rootSignal }: { active: boolean; root
   const openRef = useRef(open);
   openRef.current = open;
   const pushed = useRef(false);
-  const listY = useRef(0);
 
-  // a stop opens as its own page at #<day>/<stop>, so the phone's back gesture closes it
-  const holdScroll = useRef(false);
-  const showList = useCallback(() => {
-    const k = openRef.current?.d ?? curRef.current; // back to the day of the stop
-    holdScroll.current = true; // the re-shown swiper reports scrollLeft 0 for a moment
-    setOpen(null);
-    setCur(k);
-    requestAnimationFrame(() => {
-      go(k, false);
-      scrollTo(0, listY.current);
-      requestAnimationFrame(() => { holdScroll.current = false; });
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // a stop opens at #<day>/<stop>, so the phone's back gesture closes it
+  const showList = useCallback(() => setOpen(null), []);
   const openStop = (d: number, s: number) => {
-    listY.current = scrollY;
     history.pushState(null, '', `#${DAYS[d].id}/${s}`);
     pushed.current = true;
     setOpen({ d, s });
-    requestAnimationFrame(() => scrollTo(0, 0));
   };
   const closeStop = useCallback(() => {
+    if (!openRef.current) return;
     if (pushed.current) { pushed.current = false; history.back(); return; }
     history.replaceState(null, '', `#${DAYS[openRef.current?.d ?? curRef.current].id}`);
     showList();
@@ -63,7 +49,6 @@ export default function PlanView({ active, rootSignal }: { active: boolean; root
     if (!open) return;
     history.replaceState(null, '', `#${DAYS[open.d].id}/${s}`);
     setOpen({ d: open.d, s });
-    scrollTo(0, 0);
   };
   useEffect(() => {
     const onPop = () => {
@@ -132,7 +117,7 @@ export default function PlanView({ active, rootSignal }: { active: boolean; root
     const el = daysRef.current;
     if (!el) return;
     let raf = 0;
-    const onScroll = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!openRef.current && !holdScroll.current && el.clientWidth) setCur(Math.round(el.scrollLeft / el.clientWidth)); }); };
+    const onScroll = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (el.clientWidth) setCur(Math.round(el.scrollLeft / el.clientWidth)); }); };
     const onResize = () => go(Math.round(el.scrollLeft / el.clientWidth), false);
     el.addEventListener('scroll', onScroll, { passive: true });
     addEventListener('resize', onResize);
@@ -179,13 +164,10 @@ export default function PlanView({ active, rootSignal }: { active: boolean; root
 
   return (
     <>
-      {open && day && (
-        <StopPage key={`${day.id}:${open.s}`} day={day} index={open.s} city={cityOf(day, open.s)}
-          notes={notes[`${day.id}:${open.s}`] ?? {}}
-          onNotes={n => setNotes(all => ({ ...all, [`${day.id}:${open.s}`]: n }))}
-          onBack={closeStop} onStep={stepStop} onPhoto={setLb} />
-      )}
-      <div hidden={!!open}>
+      <StopModal day={day} index={open?.s ?? 0} city={day && open ? cityOf(day, open.s) : ''}
+        notes={day && open ? notes[`${day.id}:${open.s}`] ?? {} : {}}
+        onNotes={n => day && open && setNotes(all => ({ ...all, [`${day.id}:${open.s}`]: n }))}
+        onClose={closeStop} onStep={stepStop} onPhoto={setLb} />
       <header className="largeTitle">
         <h1>行程</h1>
         <p>杭州 · 上海 · 苏州　12/30 – 1/7</p>
@@ -202,7 +184,6 @@ export default function PlanView({ active, rootSignal }: { active: boolean; root
       </div>
       <div className="days" ref={daysRef} style={h ? { height: h } : undefined}>
         {DAYS.map((d, i) => <DayPage key={d.id} day={d} index={i} notes={notes} onOpen={s => openStop(i, s)} />)}
-      </div>
       </div>
 
       <Lightbox pics={sheetPics} start={lb} onClose={closeLb} />

@@ -464,3 +464,20 @@ dialog.driver[open] { display: flex; }
 .page > .inner > .tiles { margin-top: 22px; }
 .stopPage .ourPlan .group, .stopPage .tipBox { background: var(--card); }
 .stopPhotos .slide img { aspect-ratio: 16 / 10; }
+
+/* ---------- stop window ---------- */
+dialog.stopModal {
+  width: min(560px, calc(100% - 20px)); max-width: none; max-height: min(88dvh, 860px); margin: auto; padding: 0; border: 0;
+  border-radius: 22px; background: var(--bg); color: var(--ink); overflow: auto; overscroll-behavior: contain;
+  box-shadow: 0 20px 60px rgb(0 0 0 / .3);
+  opacity: 0; scale: .96; transition: opacity .22s var(--ease), scale .28s var(--ease), overlay .28s allow-discrete, display .28s allow-discrete;
+}
+dialog.stopModal[open] { opacity: 1; scale: 1; }
+@starting-style { dialog.stopModal[open] { opacity: 0; scale: .96; } }
+.smHead { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 6px; background: var(--bar-top); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); }
+.smHead .stepper { display: flex; }
+.smCount { font-size: 13px; color: var(--ink-2); }
+.smHead form { margin-left: auto; }
+.smBody { padding: 0 16px 20px; }
+.smBody.stopPage { padding-top: 0; }
+dialog.stopModal .stopTabs { top: 52px; }

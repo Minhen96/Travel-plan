@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { amap, pics, type Day } from '@/lib/data';
 import { DESC } from '@/lib/places';
 import { PhotoCarousel } from './Photos';
@@ -16,10 +16,56 @@ const LISTS: { key: Exclude<NoteKey, 'alt'>; title: string; ph: string }[] = [
 ];
 type Tab = 'intro' | 'plan' | 'alt';
 
-/** A stop as its own page: photos, title and navigation on top, then tabs 介绍 / 我们的计划 / 备选. */
-export default function StopPage({ day, index, city, notes, onNotes, onBack, onStep, onPhoto }: {
+/** A stop in a centred window (native modal dialog): photos, title, navigation, then tabs 介绍 / 我们的计划 / 备选.
+ *  Esc, the back gesture or a tap outside closes it; that tap never reaches the list underneath. */
+export default function StopModal(props: {
+  day: Day | null; index: number; city: string; notes: StopNotes; onNotes: (n: StopNotes) => void;
+  onClose: () => void; onStep: (to: number) => void; onPhoto: (i: number) => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const { day, onClose } = props;
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (day && !d.open) { d.showModal(); d.scrollTop = 0; }
+    if (!day && d.open) d.close();
+  }, [day]);
+  useEffect(() => { if (ref.current) ref.current.scrollTop = 0; }, [props.index]);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    const onCloseEv = () => {
+      const until = performance.now() + 450;
+      const swallow = (e: Event) => { if (performance.now() < until) { e.preventDefault(); e.stopPropagation(); } };
+      document.addEventListener('click', swallow, true);
+      setTimeout(() => document.removeEventListener('click', swallow, true), 500);
+      onClose();
+    };
+    d.addEventListener('close', onCloseEv);
+    let downOutside = false;
+    const outside = (e: PointerEvent) => {
+      const r = d.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    const down = (e: PointerEvent) => { downOutside = outside(e); };
+    const up = (e: PointerEvent) => { if (downOutside && outside(e)) d.close(); };
+    const fallback = !('closedBy' in HTMLDialogElement.prototype);
+    if (fallback) { d.addEventListener('pointerdown', down); d.addEventListener('pointerup', up); }
+    return () => {
+      d.removeEventListener('close', onCloseEv);
+      if (fallback) { d.removeEventListener('pointerdown', down); d.removeEventListener('pointerup', up); }
+    };
+  }, [onClose]);
+  return (
+    <dialog ref={ref} className="stopModal" aria-label={day ? day.stops[props.index]?.[1] : '详情'} {...({ closedby: 'any' } as object)}>
+      {day && <StopBody key={`${day.id}:${props.index}`} {...props} day={day} />}
+    </dialog>
+  );
+}
+
+function StopBody({ day, index, city, notes, onNotes, onStep, onPhoto }: {
   day: Day; index: number; city: string; notes: StopNotes; onNotes: (n: StopNotes) => void;
-  onBack: () => void; onStep: (to: number) => void; onPhoto: (i: number) => void;
+  onStep: (to: number) => void; onPhoto: (i: number) => void;
 }) {
   const stop = day.stops[index];
   const [time, name, tip, alt, nav, photos] = stop;
@@ -35,22 +81,20 @@ export default function StopPage({ day, index, city, notes, onNotes, onBack, onS
 
   return (
     <>
-      <div className="nav subNav">
-        <div className="subNavInner">
-          <button className="backBtn" onClick={onBack}><ChevronLeft />{`${day.m}/${day.d}`}</button>
-          <h1>{name}</h1>
-          <div className="subNavAction stepper">
-            <button className="navAction" aria-label="上一站" disabled={index <= 0} onClick={() => onStep(index - 1)}><ChevronLeft /></button>
-            <button className="navAction" aria-label="下一站" disabled={index >= last} onClick={() => onStep(index + 1)}><ChevronRight /></button>
-          </div>
+      <div className="smHead">
+        <div className="stepper">
+          <button className="navAction" aria-label="上一站" disabled={index <= 0} onClick={() => onStep(index - 1)}><ChevronLeft /></button>
+          <button className="navAction" aria-label="下一站" disabled={index >= last} onClick={() => onStep(index + 1)}><ChevronRight /></button>
         </div>
+        <span className="smCount tnum">{`第 ${index + 1} / ${last + 1} 站`}</span>
+        <form method="dialog"><button className="close" aria-label="关闭"><IconClose /></button></form>
       </div>
 
-      <div className="page stopPage"><div className="inner">
+      <div className="smBody stopPage">
         {photos.length > 0 && <div className="stopPhotos"><PhotoCarousel pics={pics(photos)} onOpen={onPhoto} /></div>}
 
         <div className="stopHead">
-          <span className="kicker tnum">{`${day.m}/${day.d} ${day.wk.split(' ')[0]} · ${time} · 第 ${index + 1} / ${last + 1} 站`}</span>
+          <span className="kicker tnum">{`${day.m}/${day.d} ${day.wk.split(' ')[0]} · ${time}`}</span>
           <h2>{name}</h2>
         </div>
         {mainNav.length > 0 && (
@@ -75,13 +119,7 @@ export default function StopPage({ day, index, city, notes, onNotes, onBack, onS
             {tip && (
               <div className="tipBox"><IconBulb className="tipIcon" /><p>{tip}</p></div>
             )}
-            {alt && (
-              <button className="planB planBLink" onClick={() => setTab('alt')}>
-                <div className="planBHead"><IconAlt /><b>备选</b></div>
-                <p className="planBMain">{alt}</p>
-              </button>
-            )}
-            {!desc && !tip && !alt && <p className="empty">这一站没有更多介绍</p>}
+            {!desc && !tip && <p className="empty">这一站没有更多介绍</p>}
           </div>
         )}
 
@@ -114,7 +152,7 @@ export default function StopPage({ day, index, city, notes, onNotes, onBack, onS
             </div>
           </div>
         )}
-      </div></div>
+      </div>
     </>
   );
 }
