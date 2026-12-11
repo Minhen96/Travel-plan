@@ -35,7 +35,10 @@ export default function Trip() {
     return () => removeEventListener('hashchange', read);
   }, []);
 
-  useEffect(() => { startSync(); }, []);
+  useEffect(() => {
+    startSync();
+    if ('serviceWorker' in navigator && location.hostname !== 'localhost') navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }, []);
 
   // The page itself scrolls (so Safari can shrink its toolbar). Hide the top bar while scrolling down, show it on the way up.
   useEffect(() => {

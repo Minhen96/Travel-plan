@@ -107,3 +107,6 @@ export const IconPencil = (p: P) => (
 export const IconMore = (p: P) => (
   <svg viewBox="0 0 28 28" strokeWidth={1.8} {...base} {...p}><rect x="5" y="5" width="7.5" height="7.5" rx="2" /><rect x="15.5" y="5" width="7.5" height="7.5" rx="2" /><rect x="5" y="15.5" width="7.5" height="7.5" rx="2" /><rect x="15.5" y="15.5" width="7.5" height="7.5" rx="2" /></svg>
 );
+export const IconCalendarAdd = (p: P) => (
+  <svg viewBox="0 0 28 28" strokeWidth={1.8} {...base} {...p}><rect x="4.5" y="6" width="19" height="17.5" rx="4" /><path d="M4.5 11.5h19M9.5 3.8v4M18.5 3.8v4M14 14.5v6M11 17.5h6" /></svg>
+);

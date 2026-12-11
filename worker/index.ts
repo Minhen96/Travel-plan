@@ -1,5 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 import { SYNC_KEYS, type Fields } from '../lib/syncShape';
+import { calendar } from './calendar';
 
 interface Env {
   ASSETS: Fetcher;
@@ -72,6 +73,16 @@ export default {
     const { pathname } = new URL(req.url);
     if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     const route = pathname.replace(/\/$/, '');
+    // calendar apps can't send headers, so the feed takes the passcode in the link
+    if (route === '/api/cal') {
+      if (!env.DB) return json({ error: 'database not connected' }, 501);
+      const bad = guard(env, new URL(req.url).searchParams.get('k'));
+      if (bad) return bad;
+      const { results } = await env.DB.prepare('SELECT doc, field, value FROM items').all<{ doc: string; field: string; value: string }>();
+      const docs: Record<string, Fields> = {};
+      for (const r of results) (docs[r.doc] ??= {})[r.field] = r.value;
+      return new Response(calendar(docs), { headers: { 'content-type': 'text/calendar; charset=utf-8', 'cache-control': 'no-store' } });
+    }
     if (route === '/api/sync' && !env.DB) return json({ error: 'database not connected' }, 501);
     if (route === '/api/file' && !env.FILES) return json({ error: 'file storage not connected' }, 501);
     const bad = guard(env, req.headers.get('x-trip-pass'));

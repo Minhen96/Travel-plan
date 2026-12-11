@@ -4,7 +4,7 @@ import { uid } from '@/lib/prep';
 import { applyPlanPatches, cityName, photoCredit, seedPlan, viewDays, weekday, type Plan, type PlanDay, type PlanStop, type VDay } from '@/lib/plan';
 import { startHash } from '@/lib/startHash';
 import { Lightbox } from './Photos';
-import { Chevron, IconAlt, IconPlus } from './Icons';
+import { Chevron, IconAlt, IconNav, IconPlus } from './Icons';
 import { DayEditSheet, StopEditSheet, clean } from './PlanEdit';
 import { hrefOf, useFileUrls } from './useFileUrls';
 import WindowModal from './WindowModal';
@@ -46,6 +46,8 @@ function PlanBody({ active, rootSignal, plan, setPlan, notes, setNotes }: {
 }) {
   DAYS = viewDays(plan);
   const days = DAYS;
+  const now = useNow();
+  const todayIso = isoDate(now);
   const daysRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const [cur, setCur] = useState(0);
@@ -266,6 +268,7 @@ function PlanBody({ active, rootSignal, plan, setPlan, notes, setNotes }: {
       <div className="days" ref={daysRef} style={h ? { height: h } : undefined}>
         {days.map((d, i) => (
           <DayPage key={d.id} day={d} index={i} notes={notes} onOpen={s => openStop(i, s)}
+            now={now} todayIso={todayIso} first={i === 0 ? days[0] : undefined} tomorrow={days[i + 1]}
             onAddStop={() => addStop(d.id)} onEditDay={() => setEditDay(d.id)} onOverview={() => openOverview(d.id)} />
         ))}
       </div>
@@ -300,9 +303,14 @@ function PlanBody({ active, rootSignal, plan, setPlan, notes, setNotes }: {
   );
 }
 
-function DayPage({ day, index, notes, onOpen, onAddStop, onEditDay, onOverview }: {
+function DayPage({ day, index, notes, onOpen, onAddStop, onEditDay, onOverview, now, todayIso, first, tomorrow }: {
   day: VDay; index: number; notes: Record<string, StopNotes>; onOpen: (s: number) => void; onAddStop: () => void; onEditDay: () => void; onOverview: () => void;
+  now: Date; todayIso: string; first?: VDay; tomorrow?: VDay;
 }) {
+  const isToday = day.date === todayIso;
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const nextIdx = isToday ? day.stops.findIndex(s => (mins(s.time) ?? -1) >= nowMin) : -1;
+  const daysToGo = first && todayIso < first.date ? Math.round((new Date(`${first.date}T00:00:00`).getTime() - new Date(`${todayIso}T00:00:00`).getTime()) / 864e5) : 0;
   const urls = useFileUrls([day.cover, ...day.stops.map(s => s.photos[0])]);
   const cover = hrefOf(day.cover, urls);
   const must = clean(day.must);
@@ -316,6 +324,8 @@ function DayPage({ day, index, notes, onOpen, onAddStop, onEditDay, onOverview }
             <h2>{day.theme}</h2>
           </span>
         </button>
+        {daysToGo > 0 && <div className="countdown"><b className="tnum">{daysToGo}</b> 天后出发</div>}
+        {isToday && <NowCard day={day} nextIdx={nextIdx} nowMin={nowMin} tomorrow={tomorrow} onOpen={onOpen} />}
         {must.length > 0 && <div className="notes">{must.map(m => <span key={m} className="pill">{m}</span>)}</div>}
 
         <div className="section">
@@ -325,7 +335,7 @@ function DayPage({ day, index, notes, onOpen, onAddStop, onEditDay, onOverview }
               const thumb = hrefOf(s.photos[0], urls);
               const n = noteCount(notes[s.id]);
               return (
-                <button key={s.id} className="row stopRow" onClick={() => onOpen(k)}>
+                <button key={s.id} className={`row stopRow${isToday && (nextIdx === -1 ? k < day.stops.length - 1 : k < nextIdx - 1) && mins(s.time) !== null ? ' past' : ''}${isToday && k === nextIdx ? ' next' : ''}`} onClick={() => onOpen(k)}>
                   <span className="time tnum">{s.time}</span>
                   <span className="main">
                     <span className="title">{s.name || '未命名'}</span>
@@ -348,5 +358,54 @@ function DayPage({ day, index, notes, onOpen, onAddStop, onEditDay, onOverview }
         </div>
       </div>
     </section>
+  );
+}
+
+/** "13:10" → minutes since midnight; null for "到达", "上午"… */
+function mins(t: string) {
+  const m = /^(\d{1,2})[:：](\d{2})/.exec(t.trim());
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function useNow() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 30_000);
+    const vis = () => document.visibilityState === 'visible' && setNow(new Date());
+    document.addEventListener('visibilitychange', vis);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', vis); };
+  }, []);
+  return now;
+}
+const span = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} 小时${m % 60 ? ` ${m % 60} 分` : ''}` : `${m} 分钟`);
+
+/** On the day itself: what's next, how long until it, one tap to navigate. */
+function NowCard({ day, nextIdx, nowMin, tomorrow, onOpen }: { day: VDay; nextIdx: number; nowMin: number; tomorrow?: VDay; onOpen: (i: number) => void }) {
+  const next = nextIdx >= 0 ? day.stops[nextIdx] : undefined;
+  const place = next ? clean(next.nav)[0] : undefined;
+  if (!next) {
+    const t = tomorrow?.stops[0];
+    return (
+      <div className="nowCard">
+        <div className="nowKicker">今天的行程走完了</div>
+        {t ? <div className="nowTitle">{`明天 ${t.time} ${t.name}`}</div> : <div className="nowTitle">好好休息</div>}
+        {tomorrow?.stay && <div className="nowSub">{`明晚住 ${tomorrow.stay}`}</div>}
+      </div>
+    );
+  }
+  const left = (mins(next.time) ?? nowMin) - nowMin;
+  const cur = nextIdx > 0 ? day.stops[nextIdx - 1] : undefined;
+  return (
+    <div className="nowCard">
+      {cur && <button className="nowCur" onClick={() => onOpen(nextIdx - 1)}>{`现在：${cur.name}`}</button>}
+      <div className="nowKicker">{left <= 0 ? '现在' : `下一站 · 还有 ${span(left)}`}</div>
+      <button className="nowTitle" onClick={() => onOpen(nextIdx)}>{`${next.time} ${next.name || '未命名'}`}</button>
+      {next.note && <div className="nowSub">{next.note}</div>}
+      {place && (
+        <a className="btn nowNav" href={`https://uri.amap.com/search?keyword=${encodeURIComponent(place)}&city=${encodeURIComponent(next.city)}&callnative=1`} target="_blank" rel="noopener noreferrer">
+          <IconNav />{`高德导航：${place}`}
+        </a>
+      )}
+    </div>
   );
 }

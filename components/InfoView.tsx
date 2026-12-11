@@ -11,7 +11,7 @@ import { photoCredit, type Plan } from '@/lib/plan';
 import { getPass, setPass, subscribeSync, syncState, type SyncStatus } from './sync';
 import { useStored } from './useStored';
 import {
-  Chevron, ChevronLeft, IconBed, IconClose, IconCloud, IconCopy, IconDoc, IconLink, IconNav, IconPerson, IconPhone, IconPin, IconMore, IconPencil, IconPlane, IconPlus, IconRain, IconRefresh, IconSearch, IconSignal, IconSnow, IconSun, IconSwap, IconTicket, IconTrain,
+  Chevron, ChevronLeft, IconBed, IconClose, IconCloud, IconCopy, IconDoc, IconLink, IconNav, IconPerson, IconPhone, IconPin, IconCalendarAdd, IconMore, IconPencil, IconPlane, IconPlus, IconRain, IconRefresh, IconSearch, IconSignal, IconSnow, IconSun, IconSwap, IconTicket, IconTrain,
 } from './Icons';
 
 /* Pages: '' (home) · flights · flights/<id> · hotels · hotels/<id> · weather · me · sos. Each lives at #info/<page>, so the phone's back gesture works. */
@@ -275,7 +275,7 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
             <HomeRow icon={<IconBed />} title="酒店" sub={tonight ? `今晚：${tonight}` : info.hotels.map(h => h.city).filter(Boolean).join(' · ') || '添加酒店'} onClick={() => open('hotels')} />
             <HomeRow icon={<IconTicket />} title="门票" sub={nextTicket ? `下一个 ${shortDate(nextTicket.date)} ${nextTicket.title}` : `${tickets.length} 项`} onClick={() => open('tickets')} />
             <HomeRow icon={<IconTrain />} title="交通" sub={`${rides.length} 段车 · 地铁乘车码`} onClick={() => open('rides')} />
-            <HomeRow icon={<IconMore />} title="其他" sub="网络和 eSIM · 两台手机同步 · 紧急电话" onClick={() => open('others')} />
+            <HomeRow icon={<IconMore />} title="其他" sub="网络 · 同步 · 提醒日历 · 紧急电话" onClick={() => open('others')} />
           </div>
         </div></div>
       </>
@@ -293,6 +293,7 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
                 <Chevron className="chev" />
               </button>
               <SyncRow />
+              <CalendarRow copy={copy} />
               <button className="row" onClick={() => setSos(true)}>
                 <span className="rowIcon danger"><IconPhone /></span>
                 <span className="main"><span className="title">紧急电话</span><span className="sub">报警 110 · 急救 120 · 火警 119</span></span>
@@ -358,6 +359,40 @@ function SubNav({ title, back, onBack, action }: { title: string; back: string; 
 
 function Missing({ onBack }: { onBack: () => void }) {
   return (<><SubNav title="" back="返回" onBack={onBack} /><p className="empty">找不到这一项</p></>);
+}
+
+/* ---------- calendar feed ---------- */
+function CalendarRow({ copy }: { copy: (t: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const pass = typeof window !== 'undefined' ? getPass() : '';
+  const url = pass ? `${location.host}/api/cal?k=${encodeURIComponent(pass)}` : '';
+  return (
+    <>
+      <button className="row" onClick={() => setOpen(true)}>
+        <span className="rowIcon"><IconCalendarAdd /></span>
+        <span className="main"><span className="title">提醒和日历</span><span className="sub">待办、航班、门票、高铁加到 iPhone 日历，到时间会提醒</span></span>
+        <Chevron className="chev" />
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="提醒和日历">
+        {!pass ? (
+          <p className="placeDesc">先在「两台手机同步」输入密码，才能订阅。</p>
+        ) : (
+          <>
+            <p className="placeDesc" style={{ fontSize: 15 }}>订阅后，iPhone 日历会自动出现：有日期的待办（当天 9:00 或设定时间提醒）、航班（起飞前 3 小时提醒）、门票和高铁（前 1 小时提醒）。在这里改了，日历大约一小时内会跟着更新。</p>
+            <div className="actions">
+              <a className="btn" href={`webcal://${url}`}>订阅到 iPhone 日历</a>
+              <button className="btn plain" onClick={() => copy(`https://${url}`)}>复制订阅链接</button>
+            </div>
+            <div className="card tipCard" style={{ marginTop: 14 }}>
+              <b>没有响提醒？</b>
+              <p>iPhone 设置 → 日历 → 账户 → 已订阅的日历 → 江南行程，关掉「移除提醒」。</p>
+              <p>两个人都要在自己的手机订阅一次。链接里有密码，别发到群里。</p>
+            </div>
+          </>
+        )}
+      </Sheet>
+    </>
+  );
 }
 
 /* ---------- 同步 ---------- */

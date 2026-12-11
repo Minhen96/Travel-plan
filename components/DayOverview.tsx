@@ -1,7 +1,7 @@
 'use client';
 import { cityName, photoCredit, type VDay } from '@/lib/plan';
 import { clean } from './PlanEdit';
-import { IconAlt, IconBed, IconClose, IconPencil } from './Icons';
+import { IconAlt, IconBed, IconClose, IconPencil, IconPin } from './Icons';
 import { hrefOf, useFileUrls } from './useFileUrls';
 
 /** One day at a glance: cover, reminders, where we sleep, and the stops as a timeline. */
@@ -9,6 +9,8 @@ export default function DayOverview({ day, onStop, onEdit }: { day: VDay; onStop
   const urls = useFileUrls([day.cover, ...day.stops.map(s => s.photos[0])]);
   const cover = hrefOf(day.cover, urls);
   const must = clean(day.must);
+  // one place per stop, in order, for a multi-stop route
+  const route = day.stops.map(s => { const p = clean(s.nav)[0]; return p ? `${p} ${s.city}` : ''; }).filter(Boolean).slice(0, 10);
   return (
     <>
       <div className="smClose">
@@ -52,6 +54,12 @@ export default function DayOverview({ day, onStop, onEdit }: { day: VDay; onStop
           })}
         </ol>
 
+        {route.length >= 2 && (
+          <a className="btn plain ovRoute" href={routeUrl(route)} target="_blank" rel="noopener noreferrer">
+            <IconPin />{`在 Google 地图看全天路线（${route.length} 站）`}
+          </a>
+        )}
+
         <div className="ovStay">
           <span className="rowIcon"><IconBed /></span>
           <span>{day.stay ? <>今晚住 <b>{day.stay}</b></> : '今天回家'}</span>
@@ -60,3 +68,9 @@ export default function DayOverview({ day, onStop, onEdit }: { day: VDay; onStop
     </>
   );
 }
+
+const routeUrl = (r: string[]) => {
+  const q = new URLSearchParams({ api: '1', origin: r[0], destination: r[r.length - 1], travelmode: 'transit' });
+  if (r.length > 2) q.set('waypoints', r.slice(1, -1).join('|'));
+  return `https://www.google.com/maps/dir/?${q}`;
+};
