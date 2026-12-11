@@ -11,8 +11,24 @@ export default function PlanView({ active }: { active: boolean }) {
   const daysRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const [cur, setCur] = useState(0);
+  const curRef = useRef(0);
+  curRef.current = cur;
   const [open, setOpen] = useState<{ d: number; s: number } | null>(null);
   const [lb, setLb] = useState<number | null>(null);
+  const navRef = useRef<HTMLDivElement>(null);
+  const [h, setH] = useState(0);
+  const first = useRef(true);
+
+  // the swiper is as tall as the day on screen, so the page scrolls by that day's length
+  useEffect(() => {
+    const el = daysRef.current;
+    if (!el) return;
+    const measure = () => { const d = el.children[curRef.current] as HTMLElement | undefined; if (d?.offsetHeight) setH(d.offsetHeight); };
+    const ro = new ResizeObserver(measure);
+    Array.from(el.children).forEach(c => ro.observe(c));
+    measure();
+    return () => ro.disconnect();
+  }, []);
 
   const go = useCallback((i: number, smooth = true) => {
     const el = daysRef.current;
@@ -33,14 +49,18 @@ export default function PlanView({ active }: { active: boolean }) {
     requestAnimationFrame(() => go(k, false));
   }, [go]);
 
-  const curRef = useRef(0);
-  curRef.current = cur;
   const mounted = useRef(false);
   useEffect(() => {
     // re-align after switching back to this tab (a hidden scroller loses its position)
     if (!mounted.current) { mounted.current = true; return; }
     if (active) requestAnimationFrame(() => go(curRef.current, false));
   }, [active, go]);
+
+  useEffect(() => {
+    const onHash = () => { const k = dayIndex(location.hash.slice(1)); if (k >= 0) go(k); };
+    addEventListener('hashchange', onHash);
+    return () => removeEventListener('hashchange', onHash);
+  }, [go]);
 
   useEffect(() => {
     const el = daysRef.current;
@@ -54,11 +74,25 @@ export default function PlanView({ active }: { active: boolean }) {
   }, [go]);
 
   useEffect(() => {
+    const el = daysRef.current, d = el?.children[cur] as HTMLElement | undefined;
+    if (d?.offsetHeight) setH(d.offsetHeight);
+    if (first.current) { first.current = false; return; }
+    // new day: if we were scrolled down into the previous day, start this one from its top
+    if (el && active) {
+      const navH = navRef.current?.offsetHeight ?? 0;
+      const top = el.getBoundingClientRect().top + scrollY - navH;
+      if (scrollY > top) scrollTo({ top, behavior: 'instant' as ScrollBehavior });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cur]);
+
+  useEffect(() => {
     const id = DAYS[cur]?.id;
     if (!id) return;
     try { localStorage.setItem('tripDay', id); } catch {}
     if (active) history.replaceState(null, '', `#${id}`);
-    stripRef.current?.children[cur]?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    const strip = stripRef.current, b = strip?.children[cur] as HTMLElement | undefined;
+    if (strip && b) strip.scrollTo({ left: b.offsetLeft - strip.clientWidth / 2 + b.offsetWidth / 2, behavior: 'smooth' });
   }, [cur, active]);
 
   useEffect(() => {
@@ -84,6 +118,7 @@ export default function PlanView({ active }: { active: boolean }) {
         <h1>行程</h1>
         <p>杭州 · 上海 · 苏州　12/30 – 1/7</p>
       </header>
+      <div className="nav" ref={navRef}>
       <nav className="strip" ref={stripRef} aria-label="选择日期">
         {DAYS.map((d, i) => (
           <button key={d.id} className="date" aria-current={i === cur ? 'date' : undefined} onClick={() => go(i)} aria-label={`${d.m}月${d.d}日 ${cityLabel(d.c)}`}>
@@ -92,7 +127,8 @@ export default function PlanView({ active }: { active: boolean }) {
           </button>
         ))}
       </nav>
-      <div className="days" ref={daysRef}>
+      </div>
+      <div className="days" ref={daysRef} style={h ? { height: h } : undefined}>
         {DAYS.map((d, i) => <DayPage key={d.id} day={d} index={i} onOpen={s => setOpen({ d: i, s })} />)}
       </div>
 

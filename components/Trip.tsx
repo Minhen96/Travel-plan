@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import PlanView from './PlanView';
 import PrepView from './PrepView';
 import InfoView from './InfoView';
@@ -14,6 +14,8 @@ const TABS: { id: Tab; label: string; Icon: (p: { className?: string }) => React
 
 export default function Trip() {
   const [tab, setTab] = useState<Tab>('plan');
+  const [barsHidden, setBarsHidden] = useState(false);
+  const scrollByTab = useRef<Partial<Record<Tab, number>>>({});
 
   useEffect(() => {
     const read = () => {
@@ -26,13 +28,39 @@ export default function Trip() {
     return () => removeEventListener('hashchange', read);
   }, []);
 
+  // The page itself scrolls (so Safari can shrink its toolbar). Hide the top bar while scrolling down, show it on the way up.
+  useEffect(() => {
+    let last = scrollY, raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const y = scrollY, dy = y - last;
+        if (y < 120) setBarsHidden(false);
+        else if (dy > 6) setBarsHidden(true);
+        else if (dy < -6) setBarsHidden(false);
+        if (Math.abs(dy) > 6 || y < 120) last = y;
+      });
+    };
+    addEventListener('scroll', onScroll, { passive: true });
+    return () => removeEventListener('scroll', onScroll);
+  }, []);
+
+  // each tab keeps its own scroll position
+  useLayoutEffect(() => {
+    scrollTo(0, scrollByTab.current[tab] ?? 0);
+    setBarsHidden(false);
+  }, [tab]);
+
   const pick = (t: Tab) => {
+    if (t === tab) { scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    scrollByTab.current[tab] = scrollY;
     setTab(t);
     if (t !== 'plan') history.replaceState(null, '', `#${t}`);
   };
 
   return (
-    <div className="app">
+    <div className="app" data-bars={barsHidden ? 'hidden' : undefined}>
+      <div className="statusFill" aria-hidden />
       <main className="screen" hidden={tab !== 'prep'}><PrepView /></main>
       <main className="screen" hidden={tab !== 'plan'}><PlanView active={tab === 'plan'} /></main>
       <main className="screen" hidden={tab !== 'info'}><InfoView /></main>

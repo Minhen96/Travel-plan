@@ -44,3 +44,6 @@ export const IconCopy = (p: P) => (
 export const IconAlt = (p: P) => (
   <svg viewBox="0 0 16 16" strokeWidth={1.7} {...base} {...p} width={13} height={13}><path d="M3 5h8l-2.5-2.5M13 11H5l2.5 2.5" /></svg>
 );
+export const IconPlus = (p: P) => (
+  <svg viewBox="0 0 28 28" strokeWidth={2.2} {...base} {...p}><path d="M14 6v16M6 14h16" /></svg>
+);

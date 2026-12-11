@@ -1,43 +1,229 @@
 'use client';
-import { PACK, TODO } from '@/lib/data';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { dayLabel, isoDay, seed, uid, type Prep, type Todo } from '@/lib/prep';
 import { useStored } from './useStored';
+import Sheet from './Sheet';
+import { Chevron, IconPlus } from './Icons';
+
+type Seg = 'todo' | 'pack';
 
 export default function PrepView() {
-  const [done, setDone] = useStored<Record<string, boolean>>('tripPrep', { t1: true });
-  const keys = [...TODO.map((_, i) => `t${i}`), ...PACK.map((_, i) => `p${i}`)];
-  const count = keys.filter(k => done[k]).length;
-  const toggle = (k: string) => setDone(d => ({ ...d, [k]: !d[k] }));
+  const [prep, setPrep, ready] = useStored<Prep | null>('tripPrep2', null);
+  const [seg, setSeg] = useState<Seg>('todo');
+  const [who, setWho] = useState('me');
+  const [editing, setEditing] = useState<{ kind: 'todo' | 'pack'; id: string } | null>(null);
+  const [peopleOpen, setPeopleOpen] = useState(false);
+  const [showDone, setShowDone] = useState(false);
+  const [today, setToday] = useState('');
 
-  const Item = ({ k, title, when }: { k: string; title: string; when?: string }) => (
-    <label className={`row${done[k] ? ' done' : ''}`}>
-      <input type="checkbox" className="check" checked={!!done[k]} onChange={() => toggle(k)} />
-      <span className="main">
-        {when && <span className="when">{when}</span>}
-        <span className="title">{title}</span>
-      </span>
-    </label>
-  );
+  useEffect(() => { if (ready && !prep) setPrep(seed()); }, [ready, prep, setPrep]);
+  useEffect(() => { setToday(isoDay(new Date())); }, []);
+
+  const update = useCallback((fn: (p: Prep) => Prep) => setPrep(p => (p ? fn(p) : p)), [setPrep]);
+  const patchTodo = (id: string, v: Partial<Todo>) => update(p => ({ ...p, todos: p.todos.map(t => (t.id === id ? { ...t, ...v } : t)) }));
+  const patchPack = (id: string, v: Partial<Prep['pack'][number]>) => update(p => ({ ...p, pack: p.pack.map(t => (t.id === id ? { ...t, ...v } : t)) }));
+
+  const closeEdit = useCallback(() => {
+    // an item left without text is dropped
+    update(p => ({ ...p, todos: p.todos.filter(t => t.text.trim()), pack: p.pack.filter(t => t.text.trim()) }));
+    setEditing(null);
+  }, [update]);
+  const closePeople = useCallback(() => {
+    update(p => ({ ...p, people: p.people.map(x => ({ ...x, name: x.name.trim() || '未命名' })) }));
+    setPeopleOpen(false);
+  }, [update]);
+
+  const groups = useMemo(() => {
+    if (!prep) return [];
+    const open = prep.todos.filter(t => !t.done);
+    const dates = [...new Set(open.map(t => t.date))].sort((a, b) => (!a ? 1 : !b ? -1 : a.localeCompare(b)));
+    return dates.map(date => ({
+      date,
+      late: !!date && !!today && date < today,
+      items: open.filter(t => t.date === date).sort((a, b) => a.time.localeCompare(b.time)),
+    }));
+  }, [prep, today]);
+
+  if (!prep) return <header className="largeTitle"><h1>准备</h1></header>;
+
+  const done = prep.todos.filter(t => t.done);
+  const person = prep.people.find(p => p.id === who) ?? prep.people[0];
+  const items = prep.pack.filter(t => t.who === person?.id);
+  const packedCount = items.filter(t => t.done).length;
+
+  const addTodo = () => {
+    const id = uid();
+    update(p => ({ ...p, todos: [...p.todos, { id, text: '', date: today, time: '', done: false }] }));
+    setSeg('todo');
+    setEditing({ kind: 'todo', id });
+  };
+  const addPack = (text: string) => {
+    if (!text.trim() || !person) return;
+    update(p => ({ ...p, pack: [...p.pack, { id: uid(), who: person.id, text: text.trim(), done: false }] }));
+  };
+
+  const todo = editing?.kind === 'todo' ? prep.todos.find(t => t.id === editing.id) : undefined;
+  const pack = editing?.kind === 'pack' ? prep.pack.find(t => t.id === editing.id) : undefined;
+  const openTodos = prep.todos.length - done.length;
 
   return (
     <>
-      <header className="largeTitle"><h1>准备</h1><p>出发前要办的事和行李</p></header>
-      <div className="scroll">
-        <div className="inner">
-          <div className="progress" aria-live="polite">
-            <div className="num tnum">{count}<span> / {keys.length} 已完成</span></div>
-            <div className="bar"><i style={{ width: `${Math.round((count / keys.length) * 100)}%` }} /></div>
+      <header className="largeTitle withAction">
+        <div>
+          <h1>准备</h1>
+          <p>{`还有 ${openTodos} 件事要办`}</p>
+        </div>
+        {seg === 'todo' && <button className="roundBtn" aria-label="新增待办" onClick={addTodo}><IconPlus /></button>}
+      </header>
+
+      <div className="nav">
+        <div className="navInner">
+          <div className="seg" role="group" aria-label="切换">
+            <button aria-pressed={seg === 'todo'} onClick={() => setSeg('todo')}>待办</button>
+            <button aria-pressed={seg === 'pack'} onClick={() => setSeg('pack')}>行李</button>
           </div>
-          <div className="section">
-            <h2>要办的事</h2>
-            <div className="group">{TODO.map(([when, title], i) => <Item key={i} k={`t${i}`} when={when} title={title} />)}</div>
-          </div>
-          <div className="section">
-            <h2>行李</h2>
-            <div className="group">{PACK.map((title, i) => <Item key={i} k={`p${i}`} title={title} />)}</div>
-            <p className="foot">勾选保存在这台手机的浏览器里。</p>
-          </div>
+          {seg === 'pack' && (
+            <div className="chips">
+              {prep.people.map(p => (
+                <button key={p.id} className="chip" aria-pressed={p.id === person?.id} onClick={() => setWho(p.id)}>{p.name}</button>
+              ))}
+              <button className="chip ghost" onClick={() => setPeopleOpen(true)}>编辑</button>
+            </div>
+          )}
         </div>
       </div>
+
+      <div className="page">
+        <div className="inner">
+          {seg === 'todo' ? (
+            <>
+              {groups.length === 0 && <p className="empty">都办完了</p>}
+              {groups.map(g => (
+                <div className="section" key={g.date || 'none'}>
+                  <h2 className={g.late ? 'late' : undefined}>{g.late ? `已过期 · ${dayLabel(g.date, today)}` : dayLabel(g.date, today)}</h2>
+                  <div className="group">
+                    {g.items.map(t => (
+                      <TodoRow key={t.id} t={t} onToggle={() => patchTodo(t.id, { done: !t.done })} onOpen={() => setEditing({ kind: 'todo', id: t.id })} />
+                    ))}
+                  </div>
+                </div>
+              ))}
+              {done.length > 0 && (
+                <div className="section">
+                  <button className="disclose" aria-expanded={showDone} onClick={() => setShowDone(v => !v)}>
+                    已完成 {done.length}<Chevron />
+                  </button>
+                  {showDone && (
+                    <div className="group">
+                      {done.map(t => <TodoRow key={t.id} t={t} onToggle={() => patchTodo(t.id, { done: false })} onOpen={() => setEditing({ kind: 'todo', id: t.id })} />)}
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="section">
+              <h2>{`${person?.name ?? ''} · 已收 ${packedCount} / ${items.length}`}</h2>
+              <div className="group">
+                {items.map(t => (
+                  <div key={t.id} className={`row checkRow${t.done ? ' done' : ''}`}>
+                    <input type="checkbox" className="check" checked={t.done} aria-label={t.text} onChange={() => patchPack(t.id, { done: !t.done })} />
+                    <button className="rowText" onClick={() => setEditing({ kind: 'pack', id: t.id })}><span className="title">{t.text}</span></button>
+                  </div>
+                ))}
+                <AddRow key={person?.id} onAdd={addPack} />
+              </div>
+              <p className="foot">点物品可以改名、移给别人或删除。</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <Sheet open={!!todo} onClose={closeEdit} title={todo?.text ? '待办' : '新增待办'}>
+        {todo && (
+          <>
+            <div className="group form">
+              <textarea className="textField" rows={3} placeholder="要办什么" value={todo.text} {...(!todo.text ? { 'data-autofocus': '' } : {})}
+                onChange={e => patchTodo(todo.id, { text: e.target.value })} />
+              <label className="field"><span>日期</span><input type="date" value={todo.date} onChange={e => patchTodo(todo.id, { date: e.target.value })} /></label>
+              <label className="field"><span>时间</span><input type="time" value={todo.time} onChange={e => patchTodo(todo.id, { time: e.target.value })} /></label>
+            </div>
+            <div className="actions">
+              {todo.date && <button className="btn plain" onClick={() => patchTodo(todo.id, { date: '', time: '' })}>改成未定日期</button>}
+              <button className="btn danger" onClick={() => { update(p => ({ ...p, todos: p.todos.filter(t => t.id !== todo.id) })); setEditing(null); }}>删除</button>
+            </div>
+          </>
+        )}
+      </Sheet>
+
+      <Sheet open={!!pack} onClose={closeEdit} title="行李">
+        {pack && (
+          <>
+            <div className="group form">
+              <input className="textField" placeholder="物品" value={pack.text} onChange={e => patchPack(pack.id, { text: e.target.value })} />
+            </div>
+            <div className="section">
+              <h2>谁带</h2>
+              <div className="seg">
+                {prep.people.map(p => (
+                  <button key={p.id} aria-pressed={pack.who === p.id} onClick={() => patchPack(pack.id, { who: p.id })}>{p.name}</button>
+                ))}
+              </div>
+            </div>
+            <div className="actions">
+              <button className="btn danger" onClick={() => { update(p => ({ ...p, pack: p.pack.filter(t => t.id !== pack.id) })); setEditing(null); }}>删除</button>
+            </div>
+          </>
+        )}
+      </Sheet>
+
+      <Sheet open={peopleOpen} onClose={closePeople} title="编辑人员">
+        <div className="group form">
+          {prep.people.map(p => (
+            <div key={p.id} className="field">
+              <input aria-label="名字" value={p.name} style={{ textAlign: 'start' }}
+                onChange={e => update(s => ({ ...s, people: s.people.map(x => (x.id === p.id ? { ...x, name: e.target.value } : x)) }))} />
+              {prep.people.length > 1 && (
+                <button className="linkDanger" onClick={() => {
+                  const n = prep.pack.filter(t => t.who === p.id).length;
+                  if (n && !confirm(`${p.name} 的 ${n} 件行李也会删除，确定吗？`)) return;
+                  update(s => ({ ...s, people: s.people.filter(x => x.id !== p.id), pack: s.pack.filter(t => t.who !== p.id) }));
+                  if (who === p.id) setWho(prep.people.find(x => x.id !== p.id)!.id);
+                }}>删除</button>
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="actions">
+          <button className="btn plain" onClick={() => {
+            const id = uid();
+            update(s => ({ ...s, people: [...s.people, { id, name: '' }] }));
+            setWho(id);
+          }}>添加人员</button>
+        </div>
+      </Sheet>
     </>
+  );
+}
+
+function TodoRow({ t, onToggle, onOpen }: { t: Todo; onToggle: () => void; onOpen: () => void }) {
+  return (
+    <div className={`row checkRow${t.done ? ' done' : ''}`}>
+      <input type="checkbox" className="check" checked={t.done} aria-label={t.text} onChange={onToggle} />
+      <button className="rowText" onClick={onOpen}>
+        <span className="title">{t.text}</span>
+        {t.time && <span className="sub tnum">{t.time}</span>}
+      </button>
+    </div>
+  );
+}
+
+function AddRow({ onAdd }: { onAdd: (text: string) => void }) {
+  const [text, setText] = useState('');
+  return (
+    <form className="row addRow" onSubmit={e => { e.preventDefault(); onAdd(text); setText(''); }}>
+      <IconPlus className="addIcon" />
+      <input value={text} onChange={e => setText(e.target.value)} placeholder="添加物品" enterKeyHint="done" aria-label="添加物品" />
+    </form>
   );
 }

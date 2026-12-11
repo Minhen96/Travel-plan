@@ -48,7 +48,7 @@ export default function InfoView() {
   return (
     <>
       <header className="largeTitle"><h1>速查</h1><p>航班、酒店、天气和我的信息</p></header>
-      <div className="scroll">
+      <div className="page">
         <div className="inner">
           <div className="section">
             <h2>航班</h2>
