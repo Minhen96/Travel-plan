@@ -104,3 +104,6 @@ export const IconRefresh = (p: P) => (
 export const IconPencil = (p: P) => (
   <svg viewBox="0 0 28 28" strokeWidth={1.9} {...base} {...p}><path d="M17.5 6.5l4 4L10 22H6v-4zM15 9l4 4" /></svg>
 );
+export const IconMore = (p: P) => (
+  <svg viewBox="0 0 28 28" strokeWidth={1.8} {...base} {...p}><rect x="5" y="5" width="7.5" height="7.5" rx="2" /><rect x="15.5" y="5" width="7.5" height="7.5" rx="2" /><rect x="5" y="15.5" width="7.5" height="7.5" rx="2" /><rect x="15.5" y="15.5" width="7.5" height="7.5" rx="2" /></svg>
+);

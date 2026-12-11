@@ -7,11 +7,11 @@ import { applyPatches, blankEntry, delFile, fileSize, getFile, putFile, seedExtr
 import Sheet from './Sheet';
 import { hrefOf, useFileUrls } from './useFileUrls';
 import { PhotoManager } from './PlanEdit';
-import { photoCredit } from '@/lib/plan';
+import { photoCredit, type Plan } from '@/lib/plan';
 import { getPass, setPass, subscribeSync, syncState, type SyncStatus } from './sync';
 import { useStored } from './useStored';
 import {
-  Chevron, ChevronLeft, IconBed, IconClose, IconCloud, IconCopy, IconDoc, IconLink, IconNav, IconPerson, IconPhone, IconPin, IconPencil, IconPlane, IconPlus, IconRain, IconRefresh, IconSearch, IconSignal, IconSnow, IconSun, IconSwap, IconTicket, IconTrain,
+  Chevron, ChevronLeft, IconBed, IconClose, IconCloud, IconCopy, IconDoc, IconLink, IconNav, IconPerson, IconPhone, IconPin, IconMore, IconPencil, IconPlane, IconPlus, IconRain, IconRefresh, IconSearch, IconSignal, IconSnow, IconSun, IconSwap, IconTicket, IconTrain,
 } from './Icons';
 
 /* Pages: '' (home) · flights · flights/<id> · hotels · hotels/<id> · weather · me · sos. Each lives at #info/<page>, so the phone's back gesture works. */
@@ -42,6 +42,7 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
   const [path, setPath] = useState('');
   const [toast, setToast] = useState('');
   const [sos, setSos] = useState(false);
+  const [plan] = useStored<Plan | null>('tripPlan', null);
   const scrolls = useRef<Record<string, number>>({});
   const depth = useRef(0);
 
@@ -198,6 +199,7 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
       <>
         <SubNav title="天气" back="速查" onBack={back} />
         <div className="page"><div className="inner">
+          <Weather />
           <div className="section">
             <h2>1 月平均 · 点城市看 7 天预报</h2>
             <div className="weather">
@@ -209,6 +211,7 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
             </div>
             <p className="foot">早晚接近 0°C，洋葱式穿法，羽绒服要盖过臀部。</p>
           </div>
+          <Converter />
         </div></div>
       </>
     );
@@ -256,29 +259,40 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
         </div></div>
       </>
     );
-  } else {
+  } else if (section !== 'others') {
     const today = new Date().toISOString().slice(0, 10);
     const nextTicket = sortE(tickets).find(t => t.date && t.date >= today);
+    const pdays = (plan?.days ?? []).slice().sort((x, y) => x.date.localeCompare(y.date));
+    const tonight = (pdays.find(d => d.date === today) ?? (pdays[0] && today < pdays[0].date ? pdays[0] : undefined))?.stay ?? '';
     const next = flights.find(f => f.date && f.date >= new Date().toISOString().slice(0, 10)) ?? flights[0];
     page = (
       <>
         <div className="page topPage"><div className="inner">
-          <Weather />
-          <Converter />
-          <div className="tiles">
-            <Tile icon={<IconPlane />} title="航班" sub={next ? [next.label, next.no, shortDate(next.date), next.time].filter(Boolean).join(' ') : '添加航班'} onClick={() => open('flights')} />
-            <Tile icon={<IconBed />} title="酒店" sub={info.hotels.map(h => h.city).filter(Boolean).join(' · ') || '添加酒店'} onClick={() => open('hotels')} />
-            <Tile icon={<IconTicket />} title="门票" sub={`${tickets.length} 项${nextTicket ? ` · 下一个 ${shortDate(nextTicket.date)}` : ''}`} onClick={() => open('tickets')} />
-            <Tile icon={<IconTrain />} title="交通" sub={`${rides.length} 段车 · 地铁乘车码`} onClick={() => open('rides')} />
+          <Weather compact onOpen={() => open('weather')} />
+          <Converter compact />
+          <div className="group homeList">
+            <HomeRow icon={<IconPlane />} title="航班" sub={next ? [next.label, next.no, shortDate(next.date), next.time].filter(Boolean).join(' ') : '添加航班'} onClick={() => open('flights')} />
+            <HomeRow icon={<IconBed />} title="酒店" sub={tonight ? `今晚：${tonight}` : info.hotels.map(h => h.city).filter(Boolean).join(' · ') || '添加酒店'} onClick={() => open('hotels')} />
+            <HomeRow icon={<IconTicket />} title="门票" sub={nextTicket ? `下一个 ${shortDate(nextTicket.date)} ${nextTicket.title}` : `${tickets.length} 项`} onClick={() => open('tickets')} />
+            <HomeRow icon={<IconTrain />} title="交通" sub={`${rides.length} 段车 · 地铁乘车码`} onClick={() => open('rides')} />
+            <HomeRow icon={<IconMore />} title="其他" sub="网络和 eSIM · 两台手机同步 · 紧急电话" onClick={() => open('others')} />
           </div>
+        </div></div>
+      </>
+    );
+  } else if (section === 'others') {
+    page = (
+      <>
+        <SubNav title="其他" back="速查" onBack={back} />
+        <div className="page"><div className="inner">
           <div className="section">
             <div className="group">
-              <SyncRow />
               <button className="row" onClick={() => open('net')}>
                 <span className="rowIcon"><IconSignal /></span>
                 <span className="main"><span className="title">网络和 eSIM</span><span className="sub">{[net.provider, net.until && `到期 ${shortDate(net.until)}`].filter(Boolean).join(' · ') || '测试网络、记下 eSIM 信息'}</span></span>
                 <Chevron className="chev" />
               </button>
+              <SyncRow />
               <button className="row" onClick={() => setSos(true)}>
                 <span className="rowIcon danger"><IconPhone /></span>
                 <span className="main"><span className="title">紧急电话</span><span className="sub">报警 110 · 急救 120 · 火警 119</span></span>
@@ -287,6 +301,11 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
             </div>
           </div>
         </div></div>
+      </>
+    );
+  }
+
+  const sosSheet = (
         <Sheet open={sos} onClose={() => setSos(false)} title="紧急电话">
           <div className="group form">
             {SOS.map(([l, n]) => (
@@ -295,15 +314,24 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
           </div>
           <p className="placeDesc" style={{ fontSize: 14 }}>护照原件每天随身带：灵隐、上博、高铁、迪士尼都要。</p>
         </Sheet>
-      </>
-    );
-  }
+  );
 
   return (
     <>
+      {sosSheet}
       <div key={section + (id ?? '')} className={path ? 'pushed' : undefined}>{page}</div>
       {toast && <div className="toast" role="status">{toast}</div>}
     </>
+  );
+}
+
+function HomeRow({ icon, title, sub, onClick }: { icon: React.ReactNode; title: string; sub: string; onClick: () => void }) {
+  return (
+    <button className="row homeRow" onClick={onClick}>
+      <span className="rowIcon">{icon}</span>
+      <span className="main"><span className="title">{title}</span><span className="sub">{sub}</span></span>
+      <Chevron className="chev" />
+    </button>
   );
 }
 
@@ -680,7 +708,7 @@ const WxIcon = ({ code, className }: { code: number; className?: string }) =>
   code <= 1 ? <IconSun className={className} /> : [71, 73, 75, 77, 85, 86].includes(code) ? <IconSnow className={className} />
     : code >= 51 ? <IconRain className={className} /> : <IconCloud className={className} />;
 
-function Weather() {
+function Weather({ compact, onOpen }: { compact?: boolean; onOpen?: () => void }) {
   const [store, setStore] = useStored<WxStore | null>('tripWx', null);
   const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle');
   const track = useRef<HTMLDivElement>(null);
@@ -725,6 +753,24 @@ function Weather() {
 
   const at = store ? new Date(store.at) : null;
 
+  if (compact) return (
+    <div className="qbar wxBar">
+      <button className="barMain" onClick={onOpen} aria-label="天气详情">
+        {CITIES.map(c => {
+          const w = store?.data[c.city];
+          return (
+            <span key={c.city} className="wxMini">
+              <small>{c.city}</small>
+              <b className="tnum">{w ? `${w.t}°` : '—'}</b>
+              <span>{w ? wxText(w.code) : ''}{w?.days[0]?.rain ? ` ${w.days[0].rain}%` : ''}</span>
+            </span>
+          );
+        })}
+      </button>
+      <button className="iconBtn" aria-label="重新获取天气" onClick={load} disabled={state === 'loading'}><IconRefresh className={state === 'loading' ? 'spin' : undefined} /></button>
+    </div>
+  );
+
   return (
     <div className="section">
       <div className="sectionHead">
@@ -757,7 +803,7 @@ function Weather() {
 
 /* ---------- RM ⇄ ¥ ---------- */
 type Rate = { rate: number; date: string; at: number };
-function Converter() {
+function Converter({ compact }: { compact?: boolean }) {
   const [rate, setRate] = useStored<Rate | null>('tripRate', null);
   const [rm, setRm] = useState('100');
   const [cny, setCny] = useState('');
@@ -797,6 +843,17 @@ function Converter() {
   const fmt = (n: number) => (Number.isFinite(n) ? String(Math.round(n * 100) / 100) : '');
   useEffect(() => { if (r && rm !== '' && cny === '') setCny(fmt(parseFloat(rm) * r)); /* first fill */ // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [r]);
+
+  const onRm = (v: string) => { setRm(v); setCny(r && v ? fmt(parseFloat(v) * r) : ''); };
+  const onCny = (v: string) => { setCny(v); setRm(r && v ? fmt(parseFloat(v) / r) : ''); };
+  if (compact) return (
+    <div className="qbar fxBar">
+      <label className="fxMini"><span>RM</span><input inputMode="decimal" value={rm} placeholder="0" onChange={e => onRm(e.target.value)} /></label>
+      <IconSwap className="fxSwap" />
+      <label className="fxMini"><span>¥</span><input inputMode="decimal" value={cny} placeholder="0" onChange={e => onCny(e.target.value)} /></label>
+      <button className="iconBtn" aria-label={rate ? `重新获取汇率，现在是 ${rate.date} 的汇率` : '获取汇率'} onClick={load} disabled={state === 'loading'}><IconRefresh className={state === 'loading' ? 'spin' : undefined} /></button>
+    </div>
+  );
 
   return (
     <div className="section">

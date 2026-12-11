@@ -17,8 +17,14 @@ export function useStored<T>(key: string, initial: T) {
     load();
     setReady(true);
     const onRemote = (e: Event) => { if ((e as CustomEvent<string>).detail === key) load(); };
+    // another component saved the same key: pick it up (skipped when it was this hook's own save)
+    const onLocal = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== key) return;
+      try { if (localStorage.getItem(key) !== lastWritten.current) load(); } catch {}
+    };
     addEventListener('trip-remote', onRemote);
-    return () => removeEventListener('trip-remote', onRemote);
+    addEventListener('trip-local', onLocal);
+    return () => { removeEventListener('trip-remote', onRemote); removeEventListener('trip-local', onLocal); };
   }, [key]);
   useEffect(() => {
     if (!ready) return;
