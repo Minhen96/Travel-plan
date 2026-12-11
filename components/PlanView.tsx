@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DAYS, HERO, PH, amap, cityLabel, cityOf, pics, type Day } from '@/lib/data';
 import Sheet from './Sheet';
+import { startHash } from '@/lib/startHash';
 import { Lightbox, PhotoCarousel } from './Photos';
 import { Chevron, IconAlt, IconNav } from './Icons';
 
@@ -43,7 +44,7 @@ export default function PlanView({ active }: { active: boolean }) {
     const today = DAYS.findIndex(d => `${d.m}/${d.d}` === `${now.getMonth() + 1}/${now.getDate()}`);
     let saved = -1;
     try { saved = dayIndex(localStorage.getItem('tripDay') || ''); } catch {}
-    const fromHash = dayIndex(location.hash.slice(1));
+    const fromHash = dayIndex(startHash.slice(1));
     const k = fromHash >= 0 ? fromHash : today >= 0 ? today : saved >= 0 ? saved : 0;
     setCur(k);
     requestAnimationFrame(() => go(k, false));

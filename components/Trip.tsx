@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { startHash } from '@/lib/startHash';
 import PlanView from './PlanView';
 import PrepView from './PrepView';
 import InfoView from './InfoView';
@@ -18,9 +19,12 @@ export default function Trip() {
   const scrollByTab = useRef<Partial<Record<Tab, number>>>({});
 
   useEffect(() => {
+    let first = true;
     const read = () => {
-      const h = location.hash.slice(1);
-      if (h === 'prep' || h === 'info') setTab(h);
+      const h = (first ? startHash : location.hash).slice(1);
+      first = false;
+      if (h === 'prep') setTab('prep');
+      else if (h.startsWith('info')) setTab('info');
       else if (h.startsWith('d')) setTab('plan');
     };
     read();
@@ -55,7 +59,7 @@ export default function Trip() {
     if (t === tab) { scrollTo({ top: 0, behavior: 'smooth' }); return; }
     scrollByTab.current[tab] = scrollY;
     setTab(t);
-    if (t !== 'plan') history.replaceState(null, '', `#${t}`);
+    if (t === 'prep') history.replaceState(null, '', '#prep');
   };
 
   return (
@@ -63,7 +67,7 @@ export default function Trip() {
       <div className="statusFill" aria-hidden />
       <main className="screen" hidden={tab !== 'prep'}><PrepView /></main>
       <main className="screen" hidden={tab !== 'plan'}><PlanView active={tab === 'plan'} /></main>
-      <main className="screen" hidden={tab !== 'info'}><InfoView /></main>
+      <main className="screen" hidden={tab !== 'info'}><InfoView active={tab === 'info'} /></main>
       <nav className="tabbar" aria-label="主菜单">
         {TABS.map(({ id, label, Icon }) => (
           <button key={id} className="tab" aria-current={tab === id ? 'page' : undefined} onClick={() => pick(id)}>

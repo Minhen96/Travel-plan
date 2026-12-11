@@ -22,6 +22,6 @@ Import the repo on Vercel — zero config (Next.js preset).
 
 ## Notes
 
-- Checkboxes, "我的信息" and the last viewed day are saved in each phone's `localStorage`; they are **not** synced between devices.
+- To-dos, packing, flights, hotels, "我的信息" and the last viewed day are saved in each phone's `localStorage`; they are **not** synced between devices. Attached PDFs/screenshots are kept in IndexedDB on the device.
 - `robots: noindex` is set, but anyone with the URL can see the itinerary and hotel names.
 - Built following guidance from [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) (native `<dialog>`, light dismiss, scroll-snap carousels).
