@@ -1,0 +1,169 @@
+'use client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { DAYS, HERO, PH, amap, cityLabel, cityOf, pics, type Day } from '@/lib/data';
+import Sheet from './Sheet';
+import { Lightbox, PhotoCarousel } from './Photos';
+import { Chevron, IconAlt, IconNav } from './Icons';
+
+const dayIndex = (id: string) => DAYS.findIndex(d => d.id === id);
+
+export default function PlanView({ active }: { active: boolean }) {
+  const daysRef = useRef<HTMLDivElement>(null);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const [cur, setCur] = useState(0);
+  const [open, setOpen] = useState<{ d: number; s: number } | null>(null);
+  const [lb, setLb] = useState<number | null>(null);
+
+  const go = useCallback((i: number, smooth = true) => {
+    const el = daysRef.current;
+    if (!el) return;
+    const k = Math.max(0, Math.min(DAYS.length - 1, i));
+    el.scrollTo({ left: k * el.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
+  }, []);
+
+  // start on: #day in URL → today's date during the trip → last viewed → first day
+  useEffect(() => {
+    const now = new Date();
+    const today = DAYS.findIndex(d => `${d.m}/${d.d}` === `${now.getMonth() + 1}/${now.getDate()}`);
+    let saved = -1;
+    try { saved = dayIndex(localStorage.getItem('tripDay') || ''); } catch {}
+    const fromHash = dayIndex(location.hash.slice(1));
+    const k = fromHash >= 0 ? fromHash : today >= 0 ? today : saved >= 0 ? saved : 0;
+    setCur(k);
+    requestAnimationFrame(() => go(k, false));
+  }, [go]);
+
+  const curRef = useRef(0);
+  curRef.current = cur;
+  const mounted = useRef(false);
+  useEffect(() => {
+    // re-align after switching back to this tab (a hidden scroller loses its position)
+    if (!mounted.current) { mounted.current = true; return; }
+    if (active) requestAnimationFrame(() => go(curRef.current, false));
+  }, [active, go]);
+
+  useEffect(() => {
+    const el = daysRef.current;
+    if (!el) return;
+    let raf = 0;
+    const onScroll = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setCur(Math.round(el.scrollLeft / el.clientWidth))); };
+    const onResize = () => go(Math.round(el.scrollLeft / el.clientWidth), false);
+    el.addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('resize', onResize);
+    return () => { el.removeEventListener('scroll', onScroll); removeEventListener('resize', onResize); };
+  }, [go]);
+
+  useEffect(() => {
+    const id = DAYS[cur]?.id;
+    if (!id) return;
+    try { localStorage.setItem('tripDay', id); } catch {}
+    if (active) history.replaceState(null, '', `#${id}`);
+    stripRef.current?.children[cur]?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  }, [cur, active]);
+
+  useEffect(() => {
+    if (!active) return;
+    const key = (e: KeyboardEvent) => {
+      if (open || lb !== null || (e.target as HTMLElement).matches('input, textarea')) return;
+      if (e.key === 'ArrowLeft') go(cur - 1);
+      if (e.key === 'ArrowRight') go(cur + 1);
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, [active, cur, open, lb, go]);
+
+  const day = open ? DAYS[open.d] : null;
+  const stop = open && day ? day.stops[open.s] : null;
+  const sheetPics = stop ? pics(stop[5]) : [];
+  const closeSheet = useCallback(() => setOpen(null), []);
+  const closeLb = useCallback(() => setLb(null), []);
+
+  return (
+    <>
+      <header className="largeTitle">
+        <h1>行程</h1>
+        <p>杭州 · 上海 · 苏州　12/30 – 1/7</p>
+      </header>
+      <nav className="strip" ref={stripRef} aria-label="选择日期">
+        {DAYS.map((d, i) => (
+          <button key={d.id} className="date" aria-current={i === cur ? 'date' : undefined} onClick={() => go(i)} aria-label={`${d.m}月${d.d}日 ${cityLabel(d.c)}`}>
+            <small>{d.wk.slice(0, 2)}</small>
+            <b className="tnum">{d.d}</b>
+          </button>
+        ))}
+      </nav>
+      <div className="days" ref={daysRef}>
+        {DAYS.map((d, i) => <DayPage key={d.id} day={d} index={i} onOpen={s => setOpen({ d: i, s })} />)}
+      </div>
+
+      <Sheet
+        open={!!open}
+        onClose={closeSheet}
+        title={stop?.[1] ?? ''}
+        kicker={day && stop ? `${day.m}/${day.d} ${day.wk.split(' ')[0]} · ${stop[0]}` : ''}
+        top={sheetPics.length ? <PhotoCarousel pics={sheetPics} onOpen={setLb} /> : null}
+      >
+        {stop && day && (
+          <>
+            {stop[2] && <p className="lead">{stop[2]}</p>}
+            {stop[3] && (
+              <div className="card">
+                <div className="label">备选</div>
+                <p>{stop[3]}</p>
+              </div>
+            )}
+            {stop[4].length > 0 && (
+              <div className="actions">
+                {stop[4].map((place, k) => (
+                  <a key={place} className={`btn${k ? ' plain' : ''}`} href={amap(place, cityOf(day, open!.s))} target="_blank" rel="noopener noreferrer">
+                    <IconNav />{stop[4].length > 1 ? `高德导航：${place}` : '用高德导航'}
+                  </a>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </Sheet>
+      <Lightbox pics={sheetPics} start={lb} onClose={closeLb} />
+    </>
+  );
+}
+
+function DayPage({ day, index, onOpen }: { day: Day; index: number; onOpen: (s: number) => void }) {
+  const heroKey = HERO[day.id];
+  const firstPhotoStop = day.stops.findIndex(s => s[5].length);
+  return (
+    <section className="day" aria-label={`${day.m}月${day.d}日`}>
+      <div className="inner">
+        <button className="hero" onClick={() => firstPhotoStop >= 0 && onOpen(firstPhotoStop)} aria-label={`第 ${index + 1} 天：${day.theme}`}>
+          {heroKey && <img src={`/img/${heroKey}.jpg`} alt="" width={508} height={339} loading={index < 2 ? 'eager' : 'lazy'} decoding="async" />}
+          <span className="heroText">
+            <small>{`${day.m}月${day.d}日 · ${day.wk} · ${cityLabel(day.c)}`}</small>
+            <h2>{day.theme}</h2>
+          </span>
+        </button>
+        <div className="notes">{day.must.map(m => <span key={m} className="pill">{m}</span>)}</div>
+
+        <div className="section">
+          <h2>{day.stay ? `今晚住 ${day.stay}` : '回家'}</h2>
+          <div className="group">
+            {day.stops.map((s, k) => {
+              const thumb = s[5][0];
+              return (
+                <button key={k} className="row stopRow" onClick={() => onOpen(k)}>
+                  <span className="time tnum">{s[0]}</span>
+                  <span className="main">
+                    <span className="title">{s[1]}</span>
+                    {s[2] && <span className="sub">{s[2]}</span>}
+                    {s[3] && <span className="tag"><IconAlt />有备选</span>}
+                  </span>
+                  {thumb ? <img className="thumb" src={`/img/${thumb}1.jpg`} alt={PH[thumb]} width={56} height={56} loading="lazy" decoding="async" /> : <Chevron />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
