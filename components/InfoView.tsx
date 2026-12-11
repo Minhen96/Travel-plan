@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { amap } from '@/lib/data';
 import { uid } from '@/lib/prep';
 import { startHash } from '@/lib/startHash';
-import { blankEntry, delFile, fileSize, getFile, putFile, seedExtras, seedInfo, shortDate, type Attach, type Entry, type Flight, type Hotel, type Info, type Net } from '@/lib/info';
+import { applyPatches, blankEntry, delFile, fileSize, getFile, putFile, seedExtras, seedInfo, shortDate, type Attach, type Entry, type Flight, type Hotel, type Info, type Net } from '@/lib/info';
 import Sheet from './Sheet';
 import { hrefOf, useFileUrls } from './useFileUrls';
 import { PhotoManager } from './PlanEdit';
@@ -48,6 +48,7 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
   useEffect(() => {
     if (ready && !info) setInfo({ ...seedInfo(), ...seedExtras() });
     else if (info && !info.tickets) setInfo({ ...info, ...seedExtras() });
+    else if (info) { const patched = applyPatches(info); if (patched) setInfo(patched); }
   }, [ready, info, setInfo]);
 
   useEffect(() => {

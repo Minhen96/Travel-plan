@@ -5,7 +5,7 @@ export type Flight = { id: string; label: string; no: string; date: string; time
 export type Hotel = { id: string; city: string; name: string; dates: string; address: string; note: string; attach: Attach[]; cover?: Attach };
 export type Entry = { id: string; title: string; date: string; time: string; city: string; place: string; code: string; note: string; attach: Attach[] };
 export type Net = { provider: string; plan: string; until: string; checkUrl: string; note: string };
-export type Info = { v: 1; flights: Flight[]; hotels: Hotel[]; tickets?: Entry[]; rides?: Entry[]; net?: Net; ridesTip?: string };
+export type Info = { v: 1; flights: Flight[]; hotels: Hotel[]; tickets?: Entry[]; rides?: Entry[]; net?: Net; ridesTip?: string; patches?: string[] };
 
 const entry = (v: Partial<Entry>): Entry => ({ id: uid(), title: '', date: '', time: '', city: '', place: '', code: '', note: '', attach: [], ...v });
 export const blankEntry = () => entry({});
@@ -28,15 +28,31 @@ export function seedExtras(): Required<Pick<Info, 'tickets' | 'rides' | 'net'>> 
   };
 }
 
+const FLIGHT_OUT = { label: '去程', no: 'D7302', date: '2026-12-30', time: '07:45', from: '吉隆坡 KLIA T2', to: '杭州萧山 T4', note: 'AirAsia X · 经济舱 · A330-300\n13:10 到杭州（约 5 小时 25 分）\n含托运行李额\nTrip.com 订单 1433816930156956 · RM1,134' };
+const FLIGHT_RET = { label: '回程', no: '9C6515', date: '2027-01-07', time: '16:40', from: '上海浦东 T2', to: '吉隆坡 KLIA T2', note: '春秋航空 · 经济舱 · A320\n22:55 到吉隆坡（约 6 小时 15 分）\n值机在 T2 J19–J34 柜台（以当天为准），13:30 前到\n订单里没看到托运行李，出发前在 Trip.com「行李详情」确认\nTrip.com 订单 1433816930399324 · RM1,532' };
+
+/** One-off updates to data already saved on phones (and synced). Each runs once, by name. */
+export function applyPatches(info: Info): Info | null {
+  const done = info.patches ?? [];
+  if (done.includes('flights-booked')) return null;
+  const fix = (label: string, v: typeof FLIGHT_OUT) => {
+    const f = info.flights.find(x => x.label === label);
+    return f ? info.flights.map(x => (x === f ? { ...x, ...v } : x)) : [...info.flights, { id: uid(), ...v, attach: [] }];
+  };
+  let flights = fix('去程', FLIGHT_OUT);
+  info = { ...info, flights };
+  flights = fix('回程', FLIGHT_RET);
+  return { ...info, flights, patches: [...done, 'flights-booked'] };
+}
+
 /** First run: the trip's known flights and hotels. */
 export function seedInfo(): Info {
-  let outNo = '';
-  try { outNo = JSON.parse(localStorage.getItem('tripMe') || '{}').outflight || ''; } catch {}
   return {
     v: 1,
+    patches: ['flights-booked'],
     flights: [
-      { id: uid(), label: '去程', no: outNo, date: '2026-12-30', time: '', from: '', to: '杭州萧山', note: '', attach: [] },
-      { id: uid(), label: '回程', no: '9C6515', date: '2027-01-07', time: '16:40', from: '上海浦东 T2', to: '', note: '春秋航空。值机在 T2 J19–J34 柜台（以当天为准），13:30 前到。', attach: [] },
+      { id: uid(), ...FLIGHT_OUT, attach: [] },
+      { id: uid(), ...FLIGHT_RET, attach: [] },
     ],
     hotels: [
       { id: uid(), city: '杭州', name: '铂思湾酒店（湖滨涌金广场店）', dates: '12/30 – 1/1 · 2 晚', address: '湖滨涌金广场，走 5 分钟到西湖', note: '在跨年管控区外面，12/31 晚上可以走路回。', attach: [] },
