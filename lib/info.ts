@@ -1,6 +1,6 @@
 import { uid } from './prep';
 
-export type Attach = { id: string; kind: 'link' | 'file'; title: string; url?: string; type?: string; size?: number };
+export type Attach = { id: string; kind: 'link' | 'file'; title: string; url?: string; type?: string; size?: number; path?: string };
 export type Flight = { id: string; label: string; no: string; date: string; time: string; from: string; to: string; note: string; attach: Attach[] };
 export type Hotel = { id: string; city: string; name: string; dates: string; address: string; note: string; attach: Attach[] };
 export type Entry = { id: string; title: string; date: string; time: string; city: string; place: string; code: string; note: string; attach: Attach[] };

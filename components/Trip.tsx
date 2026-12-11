@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { startHash } from '@/lib/startHash';
+import { startSync } from './sync';
 import PlanView from './PlanView';
 import PrepView from './PrepView';
 import InfoView from './InfoView';
@@ -33,6 +34,8 @@ export default function Trip() {
     addEventListener('hashchange', read);
     return () => removeEventListener('hashchange', read);
   }, []);
+
+  useEffect(() => { startSync(); }, []);
 
   // The page itself scrolls (so Safari can shrink its toolbar). Hide the top bar while scrolling down, show it on the way up.
   useEffect(() => {

@@ -1,10 +1,11 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { CR, amap } from '@/lib/data';
 import { uid } from '@/lib/prep';
 import { startHash } from '@/lib/startHash';
 import { blankEntry, delFile, fileSize, getFile, putFile, seedExtras, seedInfo, shortDate, type Attach, type Entry, type Flight, type Hotel, type Info, type Net } from '@/lib/info';
 import Sheet from './Sheet';
+import { fetchRemoteFile, getPass, setPass, subscribeSync, syncState, type SyncStatus } from './sync';
 import { useStored } from './useStored';
 import {
   Chevron, ChevronLeft, IconBed, IconClose, IconCloud, IconCopy, IconDoc, IconLink, IconNav, IconPerson, IconPhone, IconPin, IconPlane, IconPlus, IconRain, IconRefresh, IconSearch, IconSignal, IconSnow, IconSun, IconSwap, IconTicket, IconTrain,
@@ -275,6 +276,7 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
           </div>
           <div className="section">
             <div className="group">
+              <SyncRow />
               <button className="row" onClick={() => open('net')}>
                 <span className="rowIcon"><IconSignal /></span>
                 <span className="main"><span className="title">网络和 eSIM</span><span className="sub">{[net.provider, net.until && `到期 ${shortDate(net.until)}`].filter(Boolean).join(' · ') || '测试网络、记下 eSIM 信息'}</span></span>
@@ -331,6 +333,47 @@ function SubNav({ title, back, onBack, action }: { title: string; back: string; 
 
 function Missing({ onBack }: { onBack: () => void }) {
   return (<><SubNav title="" back="返回" onBack={onBack} /><p className="empty">找不到这一项</p></>);
+}
+
+/* ---------- 同步 ---------- */
+const SYNC_TEXT: Record<SyncStatus, string> = {
+  off: '还没开启（服务器未设置）', 'need-pass': '输入密码，和另一台手机共用数据', 'bad-pass': '密码不对，点这里重新输入',
+  syncing: '同步中…', ok: '已同步', offline: '没网，连上后自动同步',
+};
+function SyncRow() {
+  const st = useSyncExternalStore(subscribeSync, syncState, syncState);
+  const [open, setOpen] = useState(false);
+  const [pass, setP] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const t = st.at ? new Date(st.at) : null;
+  const sub = st.status === 'ok' && t ? `已同步 · ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : SYNC_TEXT[st.status];
+  const submit = async () => {
+    setBusy(true); setErr('');
+    const r = await setPass(pass);
+    setBusy(false);
+    if (r === 'ok' || r === 'syncing') setOpen(false);
+    else setErr(r === 'bad-pass' || r === 'need-pass' ? '密码不对' : r === 'offline' ? '没网，稍后再试' : '服务器还没设置好');
+  };
+  return (
+    <>
+      <button className="row" onClick={() => { setP(getPass()); setErr(''); setOpen(true); }}>
+        <span className={`rowIcon${st.status === 'bad-pass' ? ' danger' : ''}`}><IconRefresh className={st.status === 'syncing' ? 'spin' : undefined} /></span>
+        <span className="main"><span className="title">两台手机同步</span><span className="sub">{sub}</span></span>
+        <Chevron className="chev" />
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="两台手机同步">
+        <p className="placeDesc" style={{ fontSize: 15 }}>待办、行李、航班酒店门票、每一站的笔记和文件都会同步。两台手机输入同一个密码就行。第一次连上时，以服务器上已有的数据为准。</p>
+        <form onSubmit={e => { e.preventDefault(); submit(); }}>
+          <div className="group form">
+            <label className="field"><span>密码</span><input type="password" autoComplete="current-password" value={pass} data-autofocus="" onChange={e => setP(e.target.value)} /></label>
+          </div>
+          {err && <p className="foot" style={{ color: 'var(--danger)', margin: '8px 4px 0' }}>{err}</p>}
+          <div className="actions"><button className="btn" type="submit" disabled={busy || !pass.trim()}>{busy ? '连接中…' : '连接'}</button></div>
+        </form>
+      </Sheet>
+    </>
+  );
 }
 
 /* ---------- 门票 / 交通 entries ---------- */
@@ -554,7 +597,8 @@ function Field({ label, value, onChange, ph, type = 'text' }: { label: string; v
 /** Object URLs for an item's stored files, released when the item goes away. */
 function useFileUrls(items: Attach[]) {
   const [urls, setUrls] = useState<Record<string, string>>({});
-  const fileIds = items.filter(a => a.kind === 'file').map(a => a.id).join();
+  const fileIds = items.filter(a => a.kind === 'file').map(a => `${a.id}`).join();
+  const paths = items.map(a => a.path ?? '').join();
 
   useEffect(() => {
     let live = true;
@@ -562,13 +606,16 @@ function useFileUrls(items: Attach[]) {
     (async () => {
       const out: Record<string, string> = {};
       for (const id of fileIds ? fileIds.split(',') : []) {
-        const b = await getFile(id).catch(() => undefined);
+        let b = await getFile(id).catch(() => undefined);
+        const path = items.find(a => a.id === id)?.path;
+        if (!b && path) b = await fetchRemoteFile(id, path);
         if (b) { out[id] = URL.createObjectURL(b); made.push(out[id]); }
       }
       if (live) setUrls(out);
     })();
     return () => { live = false; made.forEach(u => URL.revokeObjectURL(u)); };
-  }, [fileIds]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fileIds, paths]);
   return urls;
 }
 
