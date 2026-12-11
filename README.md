@@ -25,7 +25,7 @@ handles `/api/sync` (D1) and `/api/file` (R2). One-time setup:
 npx wrangler login
 npx wrangler d1 create travel-plan            # paste database_id into wrangler.jsonc
 npm run db:init                               # create tables
-npx wrangler r2 bucket create travel-plan-files
+npx wrangler r2 bucket create travel-plan
 npx wrangler secret put TRIP_PASSCODE         # the passcode you both type in the app
 npm run deploy
 ```

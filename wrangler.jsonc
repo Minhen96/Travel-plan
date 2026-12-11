@@ -3,6 +3,7 @@
   "name": "travel-plan",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
+  "workers_dev": true,
   "assets": {
     "directory": "./out",
     "binding": "ASSETS",
@@ -11,11 +12,11 @@
   },
   // npx wrangler d1 create travel-plan  → paste the database_id it prints
   "d1_databases": [
-    { "binding": "DB", "database_name": "travel-plan", "database_id": "PASTE_D1_DATABASE_ID_HERE" }
+    { "binding": "DB", "database_name": "travel-plan", "database_id": "e6e0ca87-6dc1-44c0-8dc9-00def283c5f9" }
   ],
-  // npx wrangler r2 bucket create travel-plan-files
+  // R2 bucket created in the dashboard
   "r2_buckets": [
-    { "binding": "FILES", "bucket_name": "travel-plan-files" }
+    { "binding": "FILES", "bucket_name": "travel-plan" }
   ]
   // passcode: npx wrangler secret put TRIP_PASSCODE
 }
