@@ -507,3 +507,26 @@ dialog.stopModal { background: var(--bg); }
 .smClose .close { margin: 12px 12px 0 0; }
 dialog.stopModal .smBody.stopPage { padding-top: 10px; }
 dialog.stopModal .actions { margin-top: 10px; }
+
+/* ---------- no large titles ---------- */
+.app { padding-top: env(safe-area-inset-top); }
+.topPage { padding-top: 4px; }
+.nav .strip { padding-top: 10px; }
+.segRow { display: flex; align-items: center; gap: 10px; }
+.segRow .seg { flex: 1; }
+.segRow .roundBtn { margin: 0; width: 34px; height: 34px; }
+.navInner { padding-top: 10px; }
+.rowIcon.danger { background: color-mix(in srgb, var(--danger) 13%, transparent); color: var(--danger); }
+html.modalOpen, html.modalOpen body { overflow: hidden; }
+
+/* ---------- place actions in stop window ---------- */
+.placeActions { margin-top: 12px; }
+.placeActions.compact { margin-top: 10px; }
+.placeLabel { font-size: 13px; color: var(--ink-2); margin: 0 0 6px 2px; }
+.placeBtns { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; }
+.pBtn { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; border: 0; border-radius: 12px; background: var(--card); color: var(--accent); font-size: 15px; font-weight: 600; transition: scale .12s var(--ease); }
+.pBtn:active { scale: .97; }
+.pBtn svg { width: 17px; height: 17px; }
+.pBtn.primary { background: var(--accent); color: #fff; }
+.planB .pBtn { background: var(--card); }
+.planB .pBtn.primary { background: var(--accent); }

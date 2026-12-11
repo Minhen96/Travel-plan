@@ -25,7 +25,14 @@ export default function Sheet({
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
+    let tapOutsideAt = -1e9;
+    const markOutside = (e: PointerEvent) => {
+      const r = d.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) tapOutsideAt = performance.now();
+    };
+    d.addEventListener('pointerdown', markOutside);
     const onCloseEv = () => {
+      if (performance.now() - tapOutsideAt > 1500) { onClose(); return; } // Esc, ✕ or back: nothing to swallow
       // a tap outside closes the sheet; don't let that same tap open whatever is underneath
       const until = performance.now() + 450;
       const swallow = (e: Event) => { if (performance.now() < until) { e.preventDefault(); e.stopPropagation(); } };
@@ -46,6 +53,7 @@ export default function Sheet({
     if (needFallback) { d.addEventListener('pointerdown', down); d.addEventListener('pointerup', up); }
     return () => {
       d.removeEventListener('close', onCloseEv);
+      d.removeEventListener('pointerdown', markOutside);
       if (needFallback) { d.removeEventListener('pointerdown', down); d.removeEventListener('pointerup', up); }
     };
   }, [onClose]);

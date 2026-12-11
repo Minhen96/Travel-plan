@@ -96,7 +96,7 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
   const patchFlight = (id: string, v: Partial<Flight>) => setInfo(s => s && { ...s, flights: s.flights.map(f => (f.id === id ? { ...f, ...v } : f)) });
   const patchHotel = (id: string, v: Partial<Hotel>) => setInfo(s => s && { ...s, hotels: s.hotels.map(h => (h.id === id ? { ...h, ...v } : h)) });
 
-  if (!info || !info.tickets || !info.rides || !info.net) return <header className="largeTitle"><h1>速查</h1></header>;
+  if (!info || !info.tickets || !info.rides || !info.net) return null;
 
   const [section, id] = path.split('/');
   const flights = [...info.flights].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
@@ -264,11 +264,7 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
     const next = flights.find(f => f.date && f.date >= new Date().toISOString().slice(0, 10)) ?? flights[0];
     page = (
       <>
-        <header className="largeTitle withAction">
-          <div><h1>速查</h1><p>杭州 · 上海 · 苏州　12/30 – 1/7</p></div>
-          <button className="sosBtn" onClick={() => setSos(true)} aria-label="紧急电话"><IconPhone />紧急</button>
-        </header>
-        <div className="page"><div className="inner">
+        <div className="page topPage"><div className="inner">
           <Weather />
           <Converter />
           <div className="tiles">
@@ -282,6 +278,11 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
               <button className="row" onClick={() => open('net')}>
                 <span className="rowIcon"><IconSignal /></span>
                 <span className="main"><span className="title">网络和 eSIM</span><span className="sub">{[net.provider, net.until && `到期 ${shortDate(net.until)}`].filter(Boolean).join(' · ') || '测试网络、记下 eSIM 信息'}</span></span>
+                <Chevron className="chev" />
+              </button>
+              <button className="row" onClick={() => setSos(true)}>
+                <span className="rowIcon danger"><IconPhone /></span>
+                <span className="main"><span className="title">紧急电话</span><span className="sub">报警 110 · 急救 120 · 火警 119</span></span>
                 <Chevron className="chev" />
               </button>
             </div>

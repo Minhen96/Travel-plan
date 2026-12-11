@@ -168,10 +168,6 @@ export default function PlanView({ active, rootSignal }: { active: boolean; root
         notes={day && open ? notes[`${day.id}:${open.s}`] ?? {} : {}}
         onNotes={n => day && open && setNotes(all => ({ ...all, [`${day.id}:${open.s}`]: n }))}
         onClose={closeStop} onStep={stepStop} onPhoto={setLb} />
-      <header className="largeTitle">
-        <h1>行程</h1>
-        <p>杭州 · 上海 · 苏州　12/30 – 1/7</p>
-      </header>
       <div className="nav" ref={navRef}>
       <nav className="strip" ref={stripRef} aria-label="选择日期">
         {DAYS.map((d, i) => (

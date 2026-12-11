@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CR, amap, pics, type Day, type Pic } from '@/lib/data';
 import { DESC } from '@/lib/places';
-import { ChevronLeft, ChevronRight, IconAlt, IconBulb, IconClose, IconNav, IconPlus } from './Icons';
+import { ChevronLeft, ChevronRight, IconAlt, IconCopy, IconPin, IconBulb, IconClose, IconNav, IconPlus } from './Icons';
 
 export type StopNotes = { do?: string[]; eat?: string[]; warn?: string[]; alt?: string[] };
 export type NoteKey = keyof StopNotes;
@@ -28,12 +28,23 @@ export default function StopModal(props: {
     if (!d) return;
     if (day && !d.open) { d.showModal(); d.scrollTop = 0; }
     if (!day && d.open) d.close();
+    // keep the page behind still while the window is open
+    const root = document.documentElement;
+    root.classList.toggle('modalOpen', !!day);
+    return () => root.classList.remove('modalOpen');
   }, [day]);
   useEffect(() => { if (ref.current) ref.current.scrollTop = 0; }, [props.index]);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
+    let tapOutsideAt = -1e9;
+    const markOutside = (e: PointerEvent) => {
+      const r = d.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) tapOutsideAt = performance.now();
+    };
+    d.addEventListener('pointerdown', markOutside);
     const onCloseEv = () => {
+      if (performance.now() - tapOutsideAt > 1500) { onClose(); return; } // Esc, ✕ or back: nothing to swallow
       const until = performance.now() + 450;
       const swallow = (e: Event) => { if (performance.now() < until) { e.preventDefault(); e.stopPropagation(); } };
       document.addEventListener('click', swallow, true);
@@ -52,6 +63,7 @@ export default function StopModal(props: {
     if (fallback) { d.addEventListener('pointerdown', down); d.addEventListener('pointerup', up); }
     return () => {
       d.removeEventListener('close', onCloseEv);
+      d.removeEventListener('pointerdown', markOutside);
       if (fallback) { d.removeEventListener('pointerdown', down); d.removeEventListener('pointerup', up); }
     };
   }, [onClose]);
@@ -88,15 +100,7 @@ function StopBody({ day, index, city, notes, onNotes, onPhoto }: {
             <h2>{name}</h2>
           </div>
         )}
-        {mainNav.length > 0 && (
-          <div className="actions">
-            {mainNav.map((place, k) => (
-              <a key={place} className={`btn${k ? ' plain' : ''}`} href={amap(place, city)} target="_blank" rel="noopener noreferrer">
-                <IconNav />{mainNav.length > 1 ? `高德导航：${place}` : '用高德导航'}
-              </a>
-            ))}
-          </div>
-        )}
+        {mainNav.map(place => <PlaceActions key={place} place={place} city={city} label={mainNav.length > 1} />)}
 
         <div className="seg stopTabs" role="tablist">
           <button role="tab" aria-pressed={tab === 'intro'} aria-selected={tab === 'intro'} onClick={() => setTab('intro')}>介绍</button>
@@ -129,13 +133,7 @@ function StopBody({ day, index, city, notes, onNotes, onPhoto }: {
               <div className="planB">
                 <div className="planBHead"><IconAlt /><b>原本的备选</b><span>去不了或不想去时换这个</span></div>
                 <p className="planBMain">{alt}</p>
-                {altNav.length > 0 && (
-                  <div className="planBNav">
-                    {altNav.map(place => (
-                      <a key={place} className="chipLink" href={amap(place, city)} target="_blank" rel="noopener noreferrer"><IconNav />{place}</a>
-                    ))}
-                  </div>
-                )}
+                {altNav.map(place => <PlaceActions key={place} place={place} city={city} label={altNav.length > 1} compact />)}
               </div>
             ) : <p className="placeDesc">这一站没有安排备选，可以在下面加你们自己的。</p>}
             <div className="ourPlan">
@@ -182,6 +180,26 @@ function StopHero({ list, onOpen, kicker, title }: { list: Pic[]; onOpen: (i: nu
       </div>
       <div className="hero2Credit">{c ? `照片 ${c}${c.includes('Wikimedia') ? '' : ' · Wikimedia Commons'}` : ''}</div>
     </>
+  );
+}
+
+const gmap = (place: string, city: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place} ${city}`)}`;
+
+/** 高德 / Google 地图 / 复制地点 for one place. */
+function PlaceActions({ place, city, label, compact }: { place: string; city: string; label?: boolean; compact?: boolean }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(`${city}${place}`); setCopied(true); setTimeout(() => setCopied(false), 1400); } catch {}
+  };
+  return (
+    <div className={`placeActions${compact ? ' compact' : ''}`}>
+      {label && <div className="placeLabel">{place}</div>}
+      <div className="placeBtns">
+        <a className="pBtn primary" href={amap(place, city)} target="_blank" rel="noopener noreferrer"><IconNav />高德</a>
+        <a className="pBtn" href={gmap(place, city)} target="_blank" rel="noopener noreferrer"><IconPin />Google</a>
+        <button className="pBtn" onClick={copy}><IconCopy />{copied ? '已复制' : '复制'}</button>
+      </div>
+    </div>
   );
 }
 

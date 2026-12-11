@@ -44,7 +44,7 @@ export default function PrepView() {
     }));
   }, [prep, today]);
 
-  if (!prep) return <header className="largeTitle"><h1>准备</h1></header>;
+  if (!prep) return null;
 
   const done = prep.todos.filter(t => t.done);
   const person = prep.people.find(p => p.id === who) ?? prep.people[0];
@@ -68,19 +68,14 @@ export default function PrepView() {
 
   return (
     <>
-      <header className="largeTitle withAction">
-        <div>
-          <h1>准备</h1>
-          <p>{`还有 ${openTodos} 件事要办`}</p>
-        </div>
-        {seg === 'todo' && <button className="roundBtn" aria-label="新增待办" onClick={addTodo}><IconPlus /></button>}
-      </header>
-
       <div className="nav">
         <div className="navInner">
-          <div className="seg" role="group" aria-label="切换">
-            <button aria-pressed={seg === 'todo'} onClick={() => setSeg('todo')}>待办</button>
-            <button aria-pressed={seg === 'pack'} onClick={() => setSeg('pack')}>行李</button>
+          <div className="segRow">
+            <div className="seg" role="group" aria-label="切换">
+              <button aria-pressed={seg === 'todo'} onClick={() => setSeg('todo')}>{`待办${openTodos ? ` ${openTodos}` : ''}`}</button>
+              <button aria-pressed={seg === 'pack'} onClick={() => setSeg('pack')}>行李</button>
+            </div>
+            {seg === 'todo' && <button className="roundBtn" aria-label="新增待办" onClick={addTodo}><IconPlus /></button>}
           </div>
           {seg === 'pack' && (
             <div className="chips">
