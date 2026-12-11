@@ -1,5 +1,4 @@
 'use client';
-import { upload } from '@vercel/blob/client';
 import { flatten, unflatten, SYNC_KEYS, type Fields, type SyncKey } from '@/lib/syncShape';
 import { getFile, putFile, type Info } from '@/lib/info';
 
@@ -114,7 +113,7 @@ function schedulePush() {
   pushTimer = window.setTimeout(push, 700);
 }
 
-/* Files: a PDF or picture added on one phone is uploaded to the private Blob store; the other phone fetches it once and keeps a copy. */
+/* Files: a PDF or picture added on one phone is uploaded to R2 (private, behind the passcode); the other phone fetches it once and keeps a copy. */
 async function uploadPendingFiles() {
   const info = read<Info | null>('tripInfo2', null);
   if (!info) return;
@@ -126,11 +125,13 @@ async function uploadPendingFiles() {
         if (a.kind !== 'file' || a.path) continue;
         const blob = await getFile(a.id).catch(() => undefined);
         if (!blob) continue;
-        const ext = a.type === 'application/pdf' ? 'pdf' : (a.type?.split('/')[1] ?? 'bin');
-        const r = await upload(`files/${a.id}.${ext}`, blob, {
-          access: 'private', handleUploadUrl: '/api/blob', clientPayload: getPass(), contentType: a.type,
+        const ext = a.type === 'application/pdf' ? 'pdf' : (a.type?.split('/')[1] ?? 'bin').replace(/[^\w]/g, '');
+        const path = `files/${a.id}.${ext}`;
+        const res = await fetch(`/api/file?p=${encodeURIComponent(path)}`, {
+          method: 'PUT', headers: { 'content-type': a.type || blob.type, 'x-trip-pass': getPass() }, body: blob,
         });
-        a.path = r.pathname;
+        if (!res.ok) continue;
+        a.path = path;
         changed = true;
       }
     }
