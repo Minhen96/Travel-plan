@@ -401,3 +401,32 @@ dialog.driver[open] { display: flex; }
 .tag.alt svg { flex: none; width: 13px; height: 13px; }
 .tag.mine { color: var(--ink-2); background: var(--fill); border-radius: 999px; padding: 2px 9px; }
 .quick > :only-child { grid-column: 1 / -1; flex-direction: row; min-height: 48px; font-size: 15px; }
+
+/* ---------- 速查 home v3 ---------- */
+.meTile { width: 100%; margin-top: 10px; }
+.tile.wide .chev { margin-left: auto; }
+.section > .tile.wide { width: 100%; }
+.sectionHead { display: flex; align-items: center; gap: 8px; margin: 0 0 6px 16px; }
+.sectionHead h2 { margin: 0; font-size: 13px; font-weight: 400; color: var(--ink-2); }
+.sectionMeta { font-size: 12px; color: var(--ink-3); margin-left: auto; }
+.iconBtn { width: 34px; height: 34px; border: 0; border-radius: 999px; background: var(--fill); color: var(--accent); display: grid; place-items: center; margin-right: 4px; }
+.iconBtn svg { width: 17px; height: 17px; }
+.iconBtn:disabled { opacity: .6; }
+.spin { animation: spin .9s linear infinite; }
+@keyframes spin { to { rotate: 360deg; } }
+.wxTrack { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; scroll-padding-inline: 16px; }
+.wxTrack::-webkit-scrollbar { display: none; }
+.wxCard { flex: 0 0 88%; scroll-snap-align: start; background: var(--card); border-radius: var(--r-card); padding: 14px 16px 12px; color: var(--ink); display: flex; flex-direction: column; min-height: 196px; }
+.wxTop { display: flex; align-items: center; justify-content: space-between; }
+.wxCity { font-size: 17px; font-weight: 600; }
+.wxIcon { width: 30px; height: 30px; color: var(--accent); }
+.wxNow { display: flex; align-items: baseline; gap: 10px; margin-top: 2px; }
+.wxNow b { font-size: 52px; font-weight: 300; letter-spacing: -.03em; line-height: 1.05; }
+.wxNow span { font-size: 17px; color: var(--ink-2); }
+.wxMeta { font-size: 13px; color: var(--ink-2); margin-top: 2px; }
+.wxDays { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: auto; padding-top: 12px; border-top: .5px solid var(--sep); }
+.wxDay { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; color: var(--ink-2); }
+.wxDay b { font-size: 13px; color: var(--ink); font-weight: 600; }
+.wxDay small { font-size: 11px; color: var(--accent); min-height: 13px; }
+.wxDayIcon { width: 20px; height: 20px; color: var(--ink-2); }
+.wxEmpty { margin: auto 0; color: var(--ink-3); font-size: 15px; }

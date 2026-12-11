@@ -7,7 +7,7 @@ import { blankEntry, delFile, fileSize, getFile, putFile, seedExtras, seedInfo, 
 import Sheet from './Sheet';
 import { useStored } from './useStored';
 import {
-  Chevron, ChevronLeft, IconBed, IconClose, IconCloud, IconCopy, IconDoc, IconLink, IconNav, IconPerson, IconPhone, IconPin, IconPlane, IconPlus, IconSearch, IconSignal, IconSwap, IconTicket, IconTrain,
+  Chevron, ChevronLeft, IconBed, IconClose, IconCloud, IconCopy, IconDoc, IconLink, IconNav, IconPerson, IconPhone, IconPin, IconPlane, IconPlus, IconRain, IconRefresh, IconSearch, IconSignal, IconSnow, IconSun, IconSwap, IconTicket, IconTrain,
 } from './Icons';
 
 /* Pages: '' (home) · flights · flights/<id> · hotels · hotels/<id> · weather · me · sos. Each lives at #info/<page>, so the phone's back gesture works. */
@@ -138,8 +138,6 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
         </div></div>
       </>
     );
-  } else if (section === 'net') {
-    page = <NetPage net={net} onBack={back} onPatch={v => setInfo(s => s && { ...s, net: { ...s.net!, ...v } })} />;
   } else if (section === 'flights' && id) {
     const f = info.flights.find(x => x.id === id);
     page = f ? (
@@ -216,7 +214,7 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
         </div></div>
       </>
     );
-  } else if (section === 'me') {
+  } else if (section === 'me' || section === 'net') {
     page = (
       <>
         <SubNav title="我的信息" back="速查" onBack={back} />
@@ -232,6 +230,7 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
             </div>
             <p className="foot">只保存在这台手机的浏览器里，不会上传。</p>
           </div>
+          <NetSections net={net} onPatch={v => setInfo(s => s && { ...s, net: { ...s.net!, ...v } })} />
         </div></div>
       </>
     );
@@ -257,19 +256,31 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
     const next = flights.find(f => f.date && f.date >= new Date().toISOString().slice(0, 10)) ?? flights[0];
     page = (
       <>
-        <header className="largeTitle"><h1>速查</h1><p>点卡片打开</p></header>
+        <header className="largeTitle"><h1>速查</h1><p>杭州 · 上海 · 苏州　12/30 – 1/7</p></header>
         <div className="page"><div className="inner">
+          <button className="tile wide meTile" onClick={() => open('me')}>
+            <span className="tileIcon"><IconPerson /></span>
+            <span className="tileText">
+              <b>我的信息</b>
+              <small>{`已填 ${filled} / ${ME.length}`}{net.provider ? ` · eSIM ${net.provider}` : ' · eSIM 和网络测试'}{net.until ? ` · 到期 ${shortDate(net.until)}` : ''}</small>
+            </span>
+            <Chevron className="chev" />
+          </button>
           <div className="tiles">
             <Tile icon={<IconPlane />} title="航班" sub={next ? [next.label, next.no, shortDate(next.date), next.time].filter(Boolean).join(' ') : '添加航班'} onClick={() => open('flights')} />
             <Tile icon={<IconBed />} title="酒店" sub={info.hotels.map(h => h.city).filter(Boolean).join(' · ') || '添加酒店'} onClick={() => open('hotels')} />
             <Tile icon={<IconTicket />} title="门票" sub={`${tickets.length} 项${nextTicket ? ` · 下一个 ${shortDate(nextTicket.date)}` : ''}`} onClick={() => open('tickets')} />
             <Tile icon={<IconTrain />} title="交通" sub={`${rides.length} 段车 · 地铁乘车码`} onClick={() => open('rides')} />
-            <Tile icon={<IconSignal />} title="网络" sub={net.provider || 'eSIM 和网络测试'} onClick={() => open('net')} />
-            <Tile icon={<IconCloud />} title="天气" sub="杭州 · 上海 · 苏州" onClick={() => open('weather')} />
-            <Tile icon={<IconPerson />} title="我的信息" sub={`已填 ${filled} / ${ME.length}`} onClick={() => open('me')} />
-            <Tile icon={<IconPhone />} title="紧急电话" sub="110 · 120 · 119" onClick={() => open('sos')} />
           </div>
+          <Weather />
           <Converter />
+          <div className="section">
+            <button className="tile wide" onClick={() => open('sos')}>
+              <span className="tileIcon"><IconPhone /></span>
+              <span className="tileText"><b>紧急电话</b><small>报警 110 · 急救 120 · 火警 119</small></span>
+              <Chevron className="chev" />
+            </button>
+          </div>
         </div></div>
       </>
     );
@@ -384,7 +395,7 @@ function ping(url: string, ms = 6000) {
     img.src = `${url}?t=${Date.now()}`;
   });
 }
-function NetPage({ net, onBack, onPatch }: { net: Net; onBack: () => void; onPatch: (v: Partial<Net>) => void }) {
+function NetSections({ net, onPatch }: { net: Net; onPatch: (v: Partial<Net>) => void }) {
   const [res, setRes] = useState<Record<string, { s: Probe; ms?: number }>>({});
   const [running, setRunning] = useState(false);
   const run = async () => {
@@ -400,8 +411,18 @@ function NetPage({ net, onBack, onPatch }: { net: Net; onBack: () => void; onPat
   if (check && !/^https?:\/\//i.test(check)) check = `https://${check}`;
   return (
     <>
-      <SubNav title="网络" back="速查" onBack={onBack} />
-      <div className="page"><div className="inner">
+        <div className="section">
+          <h2>我的 eSIM</h2>
+          <div className="group form" style={{ background: 'var(--card)' }}>
+            <Field label="卡 / 套餐" value={net.provider} ph="如 Airalo 中国 10GB" onChange={provider => onPatch({ provider })} />
+            <Field label="流量" value={net.plan} ph="10GB / 8 天" onChange={plan => onPatch({ plan })} />
+            <Field label="到期" type="date" value={net.until} onChange={until => onPatch({ until })} />
+            <Field label="查流量链接" value={net.checkUrl} ph="供应商的用量页面" onChange={checkUrl => onPatch({ checkUrl })} />
+            <textarea className="textField" rows={3} placeholder="备注（APN、激活方法、客服…）" value={net.note} onChange={e => onPatch({ note: e.target.value })} />
+          </div>
+          {check && <div className="actions"><a className="btn plain" href={check} target="_blank" rel="noopener noreferrer"><IconSignal />查剩余流量</a></div>}
+          <p className="foot">iPhone 也可以在 设置 → 蜂窝网络 里看这张 eSIM 用了多少。</p>
+        </div>
         <div className="section">
           <h2>网络测试</h2>
           <div className="group">
@@ -418,19 +439,6 @@ function NetPage({ net, onBack, onPatch }: { net: Net; onBack: () => void; onPat
           <div className="actions"><button className="btn" onClick={run} disabled={running}>{running ? '测试中…' : '测试现在的网络'}</button></div>
           <p className="foot">Google、WhatsApp 打不开，多半是连了酒店 Wi-Fi 或国内网络：关掉 Wi-Fi 用 eSIM / 漫游流量再试。</p>
         </div>
-        <div className="section">
-          <h2>我的 eSIM</h2>
-          <div className="group form" style={{ background: 'var(--card)' }}>
-            <Field label="卡 / 套餐" value={net.provider} ph="如 Airalo 中国 10GB" onChange={provider => onPatch({ provider })} />
-            <Field label="流量" value={net.plan} ph="10GB / 8 天" onChange={plan => onPatch({ plan })} />
-            <Field label="到期" type="date" value={net.until} onChange={until => onPatch({ until })} />
-            <Field label="查流量链接" value={net.checkUrl} ph="供应商的用量页面" onChange={checkUrl => onPatch({ checkUrl })} />
-            <textarea className="textField" rows={3} placeholder="备注（APN、激活方法、客服…）" value={net.note} onChange={e => onPatch({ note: e.target.value })} />
-          </div>
-          {check && <div className="actions"><a className="btn plain" href={check} target="_blank" rel="noopener noreferrer"><IconSignal />查剩余流量</a></div>}
-          <p className="foot">iPhone 也可以在 设置 → 蜂窝网络 里看这张 eSIM 用了多少。</p>
-        </div>
-      </div></div>
     </>
   );
 }
@@ -592,6 +600,126 @@ function HotelCard({ h, onOpen, copy }: { h: Hotel; onOpen: () => void; copy: (t
       <AttachChips items={h.attach} />
       {cover && CR[cover] && <span className="cardCredit">{`${h.city}一带 · 照片 ${CR[cover]} · Wikimedia Commons`}</span>}
     </article>
+  );
+}
+
+/* ---------- 天气 (Open-Meteo, no key) ---------- */
+const CITIES = [
+  { city: '杭州', lat: 30.25, lon: 120.17, cma: '101210101' },
+  { city: '上海', lat: 31.23, lon: 121.47, cma: '101020100' },
+  { city: '苏州', lat: 31.3, lon: 120.62, cma: '101190401' },
+];
+type Wx = { t: number; feel: number; code: number; hum: number; wind: number; days: { d: string; hi: number; lo: number; rain: number; code: number }[] };
+type WxStore = { at: number; data: Record<string, Wx> };
+const WMO: [number[], string][] = [
+  [[0], '晴'], [[1], '晴间多云'], [[2], '多云'], [[3], '阴'], [[45, 48], '雾'],
+  [[51, 53, 55, 56, 57], '毛毛雨'], [[61], '小雨'], [[63], '中雨'], [[65], '大雨'], [[66, 67], '冻雨'],
+  [[71, 77], '小雪'], [[73], '中雪'], [[75], '大雪'], [[80, 81, 82], '阵雨'], [[85, 86], '阵雪'], [[95, 96, 99], '雷雨'],
+];
+const wxText = (c: number) => WMO.find(([cs]) => cs.includes(c))?.[1] ?? '—';
+const WxIcon = ({ code, className }: { code: number; className?: string }) =>
+  code <= 1 ? <IconSun className={className} /> : [71, 73, 75, 77, 85, 86].includes(code) ? <IconSnow className={className} />
+    : code >= 51 ? <IconRain className={className} /> : <IconCloud className={className} />;
+
+function Weather() {
+  const [store, setStore] = useStored<WxStore | null>('tripWx', null);
+  const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [idx, setIdx] = useState(0);
+  const track = useRef<HTMLDivElement>(null);
+  const started = useRef(false);
+
+  const load = useCallback(async () => {
+    setState('loading');
+    try {
+      const q = (v: (c: typeof CITIES[number]) => number) => CITIES.map(v).join(',');
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${q(c => c.lat)}&longitude=${q(c => c.lon)}`
+        + '&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,wind_speed_10m'
+        + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=4&timezone=Asia%2FShanghai';
+      const r = await fetch(url, { cache: 'no-store' });
+      const j = await r.json();
+      const list = Array.isArray(j) ? j : [j];
+      const data: Record<string, Wx> = {};
+      list.forEach((w: any, i: number) => {
+        data[CITIES[i].city] = {
+          t: Math.round(w.current.temperature_2m), feel: Math.round(w.current.apparent_temperature), code: w.current.weather_code,
+          hum: Math.round(w.current.relative_humidity_2m), wind: Math.round(w.current.wind_speed_10m),
+          days: w.daily.time.map((d: string, k: number) => ({
+            d, hi: Math.round(w.daily.temperature_2m_max[k]), lo: Math.round(w.daily.temperature_2m_min[k]),
+            rain: w.daily.precipitation_probability_max[k] ?? 0, code: w.daily.weather_code[k],
+          })),
+        };
+      });
+      setStore({ at: Date.now(), data });
+      setState('idle');
+    } catch { setState('error'); }
+  }, [setStore]);
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const t = setTimeout(() => {
+      let saved: WxStore | null = null;
+      try { saved = JSON.parse(localStorage.getItem('tripWx') || 'null'); } catch {}
+      if (!saved || Date.now() - saved.at > 30 * 60e3) load();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [load]);
+
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const on = () => setIdx(Math.round(el.scrollLeft / ((el.children[0] as HTMLElement)?.offsetWidth + 10 || 1)));
+    el.addEventListener('scroll', on, { passive: true });
+    return () => el.removeEventListener('scroll', on);
+  }, []);
+
+  const go = (k: number) => {
+    const el = track.current, c = el?.children[k] as HTMLElement | undefined;
+    if (el && c) el.scrollTo({ left: c.offsetLeft - el.offsetLeft - 16, behavior: 'smooth' });
+  };
+  const at = store ? new Date(store.at) : null;
+  const wk = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+  return (
+    <div className="section">
+      <div className="sectionHead">
+        <h2>天气</h2>
+        <span className="sectionMeta">{state === 'loading' ? '更新中…' : state === 'error' ? '没网，显示上次的' : at ? `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')} 更新` : ''}</span>
+        <button className="iconBtn" aria-label="重新获取天气" onClick={load} disabled={state === 'loading'}><IconRefresh className={state === 'loading' ? 'spin' : undefined} /></button>
+      </div>
+      <div className="wxTrack" ref={track}>
+        {CITIES.map(c => {
+          const w = store?.data[c.city];
+          return (
+            <a key={c.city} className="wxCard" href={`https://www.weather.com.cn/weather/${c.cma}.shtml`} target="_blank" rel="noopener noreferrer">
+              <div className="wxTop">
+                <span className="wxCity">{c.city}</span>
+                {w && <WxIcon code={w.code} className="wxIcon" />}
+              </div>
+              {w ? (
+                <>
+                  <div className="wxNow"><b className="tnum">{w.t}°</b><span>{wxText(w.code)}</span></div>
+                  <div className="wxMeta tnum">体感 {w.feel}° · 湿度 {w.hum}% · 风 {w.wind} km/h</div>
+                  <div className="wxDays">
+                    {w.days.map((d, k) => (
+                      <div key={d.d} className="wxDay">
+                        <span>{k === 0 ? '今天' : wk[new Date(`${d.d}T00:00:00`).getDay()]}</span>
+                        <WxIcon code={d.code} className="wxDayIcon" />
+                        <b className="tnum">{d.lo}°/{d.hi}°</b>
+                        <small className="tnum">{d.rain > 0 ? `${d.rain}%` : ' '}</small>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : <div className="wxEmpty">{state === 'loading' ? '正在获取…' : '点右上角刷新'}</div>}
+            </a>
+          );
+        })}
+      </div>
+      <div className="dots">
+        {CITIES.map((c, k) => <button key={c.city} className="dot" aria-label={c.city} aria-current={k === idx} onClick={() => go(k)} />)}
+      </div>
+    </div>
   );
 }
 

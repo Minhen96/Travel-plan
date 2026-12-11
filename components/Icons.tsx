@@ -89,3 +89,15 @@ export const IconSignal = (p: P) => (
 export const IconBulb = (p: P) => (
   <svg viewBox="0 0 28 28" strokeWidth={1.8} {...base} {...p}><path d="M10.5 18.5c0-2-3-3.6-3-7.5a6.5 6.5 0 0 1 13 0c0 3.9-3 5.5-3 7.5zM11 22h6" /></svg>
 );
+export const IconSun = (p: P) => (
+  <svg viewBox="0 0 28 28" strokeWidth={1.8} {...base} {...p}><circle cx="14" cy="14" r="4.5" /><path d="M14 3.5v2.5M14 22v2.5M3.5 14H6M22 14h2.5M6.6 6.6l1.8 1.8M19.6 19.6l1.8 1.8M6.6 21.4l1.8-1.8M19.6 8.4l1.8-1.8" /></svg>
+);
+export const IconRain = (p: P) => (
+  <svg viewBox="0 0 28 28" strokeWidth={1.8} {...base} {...p}><path d="M9 17h11a4.5 4.5 0 0 0 .4-9A6.5 6.5 0 0 0 8 9.5 3.8 3.8 0 0 0 9 17z" /><path d="M10 20.5l-1 2.5M15 20.5l-1 2.5M20 20.5l-1 2.5" /></svg>
+);
+export const IconSnow = (p: P) => (
+  <svg viewBox="0 0 28 28" strokeWidth={1.8} {...base} {...p}><path d="M14 4v20M5.3 9l17.4 10M5.3 19l17.4-10M11 6l3 2 3-2M11 22l3-2 3 2" /></svg>
+);
+export const IconRefresh = (p: P) => (
+  <svg viewBox="0 0 28 28" strokeWidth={2} {...base} {...p}><path d="M22 14a8 8 0 1 1-2.4-5.7M22 5v4.5h-4.5" /></svg>
+);
