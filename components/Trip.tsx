@@ -17,6 +17,7 @@ export default function Trip() {
   const [tab, setTab] = useState<Tab>('plan');
   const [barsHidden, setBarsHidden] = useState(false);
   const [infoRoot, setInfoRoot] = useState(0);
+  const [planRoot, setPlanRoot] = useState(0);
   const scrollByTab = useRef<Partial<Record<Tab, number>>>({});
 
   useEffect(() => {
@@ -59,6 +60,7 @@ export default function Trip() {
   const pick = (t: Tab) => {
     if (t === tab) {
       if (t === 'info' && location.hash !== '#info') setInfoRoot(n => n + 1);
+      else if (t === 'plan') setPlanRoot(n => n + 1);
       else scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
@@ -71,7 +73,7 @@ export default function Trip() {
     <div className="app" data-bars={barsHidden ? 'hidden' : undefined}>
       <div className="statusFill" aria-hidden />
       <main className="screen" hidden={tab !== 'prep'}><PrepView /></main>
-      <main className="screen" hidden={tab !== 'plan'}><PlanView active={tab === 'plan'} /></main>
+      <main className="screen" hidden={tab !== 'plan'}><PlanView active={tab === 'plan'} rootSignal={planRoot} /></main>
       <main className="screen" hidden={tab !== 'info'}><InfoView active={tab === 'info'} rootSignal={infoRoot} /></main>
       <nav className="tabbar" aria-label="主菜单">
         {TABS.map(({ id, label, Icon }) => (

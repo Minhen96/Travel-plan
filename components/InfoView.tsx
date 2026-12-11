@@ -37,6 +37,7 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
   const [me, setMe] = useStored<Record<string, string>>('tripMe', {});
   const [path, setPath] = useState('');
   const [toast, setToast] = useState('');
+  const [sos, setSos] = useState(false);
   const scrolls = useRef<Record<string, number>>({});
   const depth = useRef(0);
 
@@ -99,7 +100,6 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
 
   const [section, id] = path.split('/');
   const flights = [...info.flights].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-  const filled = ME.filter(([k]) => me[k]?.trim()).length;
   let page: React.ReactNode;
 
   const tickets = info.tickets, rides = info.rides, net = info.net;
@@ -214,7 +214,16 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
         </div></div>
       </>
     );
-  } else if (section === 'me' || section === 'net') {
+  } else if (section === 'net') {
+    page = (
+      <>
+        <SubNav title="网络和 eSIM" back="速查" onBack={back} />
+        <div className="page"><div className="inner">
+          <NetSections net={net} onPatch={v => setInfo(s => s && { ...s, net: { ...s.net!, ...v } })} />
+        </div></div>
+      </>
+    );
+  } else if (section === 'me') {
     page = (
       <>
         <SubNav title="我的信息" back="速查" onBack={back} />
@@ -230,7 +239,6 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
             </div>
             <p className="foot">只保存在这台手机的浏览器里，不会上传。</p>
           </div>
-          <NetSections net={net} onPatch={v => setInfo(s => s && { ...s, net: { ...s.net!, ...v } })} />
         </div></div>
       </>
     );
@@ -256,32 +264,37 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
     const next = flights.find(f => f.date && f.date >= new Date().toISOString().slice(0, 10)) ?? flights[0];
     page = (
       <>
-        <header className="largeTitle"><h1>速查</h1><p>杭州 · 上海 · 苏州　12/30 – 1/7</p></header>
+        <header className="largeTitle withAction">
+          <div><h1>速查</h1><p>杭州 · 上海 · 苏州　12/30 – 1/7</p></div>
+          <button className="sosBtn" onClick={() => setSos(true)} aria-label="紧急电话"><IconPhone />紧急</button>
+        </header>
         <div className="page"><div className="inner">
-          <button className="tile wide meTile" onClick={() => open('me')}>
-            <span className="tileIcon"><IconPerson /></span>
-            <span className="tileText">
-              <b>我的信息</b>
-              <small>{`已填 ${filled} / ${ME.length}`}{net.provider ? ` · eSIM ${net.provider}` : ' · eSIM 和网络测试'}{net.until ? ` · 到期 ${shortDate(net.until)}` : ''}</small>
-            </span>
-            <Chevron className="chev" />
-          </button>
+          <Weather />
+          <Converter />
           <div className="tiles">
             <Tile icon={<IconPlane />} title="航班" sub={next ? [next.label, next.no, shortDate(next.date), next.time].filter(Boolean).join(' ') : '添加航班'} onClick={() => open('flights')} />
             <Tile icon={<IconBed />} title="酒店" sub={info.hotels.map(h => h.city).filter(Boolean).join(' · ') || '添加酒店'} onClick={() => open('hotels')} />
             <Tile icon={<IconTicket />} title="门票" sub={`${tickets.length} 项${nextTicket ? ` · 下一个 ${shortDate(nextTicket.date)}` : ''}`} onClick={() => open('tickets')} />
             <Tile icon={<IconTrain />} title="交通" sub={`${rides.length} 段车 · 地铁乘车码`} onClick={() => open('rides')} />
           </div>
-          <Weather />
-          <Converter />
           <div className="section">
-            <button className="tile wide" onClick={() => open('sos')}>
-              <span className="tileIcon"><IconPhone /></span>
-              <span className="tileText"><b>紧急电话</b><small>报警 110 · 急救 120 · 火警 119</small></span>
-              <Chevron className="chev" />
-            </button>
+            <div className="group">
+              <button className="row" onClick={() => open('net')}>
+                <span className="rowIcon"><IconSignal /></span>
+                <span className="main"><span className="title">网络和 eSIM</span><span className="sub">{[net.provider, net.until && `到期 ${shortDate(net.until)}`].filter(Boolean).join(' · ') || '测试网络、记下 eSIM 信息'}</span></span>
+                <Chevron className="chev" />
+              </button>
+            </div>
           </div>
         </div></div>
+        <Sheet open={sos} onClose={() => setSos(false)} title="紧急电话">
+          <div className="group form">
+            {SOS.map(([l, n]) => (
+              <a key={n} className="row" href={`tel:${n}`}><span className="main"><span className="title">{l}</span></span><span className="value tnum callNum">{n}</span></a>
+            ))}
+          </div>
+          <p className="placeDesc" style={{ fontSize: 14 }}>护照原件每天随身带：灵隐、上博、高铁、迪士尼都要。</p>
+        </Sheet>
       </>
     );
   }
@@ -678,7 +691,6 @@ function Weather() {
     if (el && c) el.scrollTo({ left: c.offsetLeft - el.offsetLeft - 16, behavior: 'smooth' });
   };
   const at = store ? new Date(store.at) : null;
-  const wk = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
   return (
     <div className="section">
@@ -699,17 +711,7 @@ function Weather() {
               {w ? (
                 <>
                   <div className="wxNow"><b className="tnum">{w.t}°</b><span>{wxText(w.code)}</span></div>
-                  <div className="wxMeta tnum">体感 {w.feel}° · 湿度 {w.hum}% · 风 {w.wind} km/h</div>
-                  <div className="wxDays">
-                    {w.days.map((d, k) => (
-                      <div key={d.d} className="wxDay">
-                        <span>{k === 0 ? '今天' : wk[new Date(`${d.d}T00:00:00`).getDay()]}</span>
-                        <WxIcon code={d.code} className="wxDayIcon" />
-                        <b className="tnum">{d.lo}°/{d.hi}°</b>
-                        <small className="tnum">{d.rain > 0 ? `${d.rain}%` : ' '}</small>
-                      </div>
-                    ))}
-                  </div>
+                  <div className="wxMeta tnum">{`今天 ${w.days[0]?.lo}° / ${w.days[0]?.hi}°`}{w.days[0]?.rain ? ` · 降雨 ${w.days[0].rain}%` : ''}{` · 体感 ${w.feel}°`}</div>
                 </>
               ) : <div className="wxEmpty">{state === 'loading' ? '正在获取…' : '点右上角刷新'}</div>}
             </a>

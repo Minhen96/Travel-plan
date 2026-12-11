@@ -430,3 +430,37 @@ dialog.driver[open] { display: flex; }
 .wxDay small { font-size: 11px; color: var(--accent); min-height: 13px; }
 .wxDayIcon { width: 20px; height: 20px; color: var(--ink-2); }
 .wxEmpty { margin: auto 0; color: var(--ink-3); font-size: 15px; }
+
+/* ---------- stop page ---------- */
+.stopPage { padding-top: 6px; }
+.stopPhotos .carousel { margin: 0 -16px; }
+.stopPhotos .track { padding: 0 16px; scroll-padding-inline: 16px; }
+.stopPhotos .navBtn.prev { left: 24px; } .stopPhotos .navBtn.next { right: 24px; }
+.stopHead { margin-top: 12px; }
+.stopHead h2 { margin: 2px 0 0; font-size: 28px; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; }
+.stepper { gap: 0; }
+.stepper .navAction { min-width: 38px; }
+.stepper .navAction svg { width: 12px; height: 20px; }
+.stepper .navAction:disabled { color: var(--ink-3); }
+.stopTabs { margin-top: 18px; position: sticky; top: calc(env(safe-area-inset-top) + 56px); z-index: 5; }
+[data-bars="hidden"] .stopTabs { top: calc(env(safe-area-inset-top) + 8px); transition: top .3s var(--ease); }
+.stopTabs button { font-size: 14px; }
+.planBLink { display: block; width: 100%; text-align: start; font: inherit; color: inherit; }
+.planBLink:active { scale: .99; }
+
+/* ---------- 速查 home v4 ---------- */
+.sosBtn { flex: none; display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 999px; padding: 7px 12px 7px 10px; margin-bottom: 6px; background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); font-size: 14px; font-weight: 600; transition: scale .12s var(--ease); }
+.sosBtn:active { scale: .96; }
+.sosBtn svg { width: 16px; height: 16px; }
+.rowIcon { flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--accent); }
+.rowIcon svg { width: 18px; height: 18px; }
+.wxCard { min-height: 0; padding: 12px 14px; flex-basis: 78%; }
+.wxIcon { width: 24px; height: 24px; }
+.wxCity { font-size: 15px; }
+.wxNow b { font-size: 38px; }
+.wxNow span { font-size: 15px; }
+.wxMeta { font-size: 12px; }
+.page > .inner > .section:first-child { margin-top: 6px; }
+.page > .inner > .tiles { margin-top: 22px; }
+.stopPage .ourPlan .group, .stopPage .tipBox { background: var(--card); }
+.stopPhotos .slide img { aspect-ratio: 16 / 10; }
