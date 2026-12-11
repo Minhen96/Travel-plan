@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { uid } from '@/lib/prep';
-import { cityName, photoCredit, seedPlan, viewDays, weekday, type Plan, type PlanDay, type PlanStop, type VDay } from '@/lib/plan';
+import { applyPlanPatches, cityName, photoCredit, seedPlan, viewDays, weekday, type Plan, type PlanDay, type PlanStop, type VDay } from '@/lib/plan';
 import { startHash } from '@/lib/startHash';
 import { Lightbox } from './Photos';
 import { Chevron, IconAlt, IconPlus } from './Icons';
@@ -26,7 +26,10 @@ const stopFromHash = (h: string) => {
 export default function PlanView(props: { active: boolean; rootSignal: number }) {
   const [plan, setPlan, ready] = useStored<Plan | null>('tripPlan', null);
   const [notes, setNotes, notesReady] = useStored<Record<string, StopNotes>>('tripStopNotes', {});
-  useEffect(() => { if (ready && !plan) setPlan(seedPlan()); }, [ready, plan, setPlan]);
+  useEffect(() => {
+    if (ready && !plan) setPlan(seedPlan());
+    else if (plan) { const patched = applyPlanPatches(plan); if (patched) setPlan(patched); }
+  }, [ready, plan, setPlan]);
   // notes used to be keyed "d0104:1"; stops now have ids "d0104-1"
   useEffect(() => {
     if (!notesReady || !Object.keys(notes).some(k => /^d\d+:\d+$/.test(k))) return;
