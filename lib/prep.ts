@@ -1,8 +1,8 @@
 import { PACK, TODO } from './data';
 
-export type Todo = { id: string; text: string; date: string; time: string; done: boolean };
+export type Todo = { id: string; text: string; date: string; time: string; done: boolean; important?: boolean };
 export type Person = { id: string; name: string };
-export type PackItem = { id: string; who: string; text: string; done: boolean };
+export type PackItem = { id: string; who: string; text: string; done: boolean; important?: boolean };
 export type Prep = { v: 2; todos: Todo[]; people: Person[]; pack: PackItem[] };
 
 export const uid = () => Math.random().toString(36).slice(2, 9);

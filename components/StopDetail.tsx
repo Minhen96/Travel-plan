@@ -31,9 +31,9 @@ export default function StopModal(props: {
     if (day && !d.open) { d.showModal(); d.scrollTop = 0; }
     if (!day && d.open) d.close();
     // keep the page behind still while the window is open
-    const root = document.documentElement;
-    root.classList.toggle('modalOpen', !!day);
-    return () => root.classList.remove('modalOpen');
+    const sync = () => document.documentElement.classList.toggle('modalOpen', !!document.querySelector('dialog.stopModal[open]'));
+    sync();
+    return () => { sync(); };
   }, [day]);
   useEffect(() => { if (ref.current) ref.current.scrollTop = 0; }, [props.index]);
   useEffect(() => {

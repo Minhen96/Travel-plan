@@ -40,7 +40,7 @@ export default function PrepView() {
     return dates.map(date => ({
       date,
       late: !!date && !!today && date < today,
-      items: open.filter(t => t.date === date).sort((a, b) => a.time.localeCompare(b.time)),
+      items: open.filter(t => t.date === date).sort((a, b) => Number(!!b.important) - Number(!!a.important) || a.time.localeCompare(b.time)),
     }));
   }, [prep, today]);
 
@@ -48,7 +48,7 @@ export default function PrepView() {
 
   const done = prep.todos.filter(t => t.done);
   const person = prep.people.find(p => p.id === who) ?? prep.people[0];
-  const items = prep.pack.filter(t => t.who === person?.id);
+  const items = prep.pack.filter(t => t.who === person?.id).sort((a, b) => Number(!!b.important) - Number(!!a.important));
   const packedCount = items.filter(t => t.done).length;
 
   const addTodo = () => {
@@ -121,9 +121,9 @@ export default function PrepView() {
               <h2>{`${person?.name ?? ''} · 已收 ${packedCount} / ${items.length}`}</h2>
               <div className="group">
                 {items.map(t => (
-                  <div key={t.id} className={`row checkRow${t.done ? ' done' : ''}`}>
+                  <div key={t.id} className={`row checkRow${t.done ? ' done' : ''}${t.important ? ' imp' : ''}`}>
                     <input type="checkbox" className="check" checked={t.done} aria-label={t.text} onChange={() => patchPack(t.id, { done: !t.done })} />
-                    <button className="rowText" onClick={() => setEditing({ kind: 'pack', id: t.id })}><span className="title">{t.text}</span></button>
+                    <button className="rowText" onClick={() => setEditing({ kind: 'pack', id: t.id })}><span className="title">{t.important && <ImpFlag />}{t.text}</span></button>
                   </div>
                 ))}
                 <AddRow key={person?.id} onAdd={addPack} />
@@ -142,6 +142,7 @@ export default function PrepView() {
                 onChange={e => patchTodo(todo.id, { text: e.target.value })} />
               <label className="field"><span>日期</span><input type="date" value={todo.date} onChange={e => patchTodo(todo.id, { date: e.target.value })} /></label>
               <label className="field"><span>时间</span><input type="time" value={todo.time} onChange={e => patchTodo(todo.id, { time: e.target.value })} /></label>
+              <label className="field"><span>重要</span><input type="checkbox" className="switch" checked={!!todo.important} onChange={e => patchTodo(todo.id, { important: e.target.checked })} /></label>
             </div>
             <div className="actions">
               {todo.date && <button className="btn plain" onClick={() => patchTodo(todo.id, { date: '', time: '' })}>改成未定日期</button>}
@@ -156,6 +157,7 @@ export default function PrepView() {
           <>
             <div className="group form">
               <input className="textField" placeholder="物品" value={pack.text} onChange={e => patchPack(pack.id, { text: e.target.value })} />
+              <label className="field"><span>重要</span><input type="checkbox" className="switch" checked={!!pack.important} onChange={e => patchPack(pack.id, { important: e.target.checked })} /></label>
             </div>
             <div className="section">
               <h2>谁带</h2>
@@ -203,10 +205,10 @@ export default function PrepView() {
 
 function TodoRow({ t, onToggle, onOpen }: { t: Todo; onToggle: () => void; onOpen: () => void }) {
   return (
-    <div className={`row checkRow${t.done ? ' done' : ''}`}>
+    <div className={`row checkRow${t.done ? ' done' : ''}${t.important ? ' imp' : ''}`}>
       <input type="checkbox" className="check" checked={t.done} aria-label={t.text} onChange={onToggle} />
       <button className="rowText" onClick={onOpen}>
-        <span className="title">{t.text}</span>
+        <span className="title">{t.important && <ImpFlag />}{t.text}</span>
         {t.time && <span className="sub tnum">{t.time}</span>}
       </button>
     </div>
@@ -221,4 +223,8 @@ function AddRow({ onAdd }: { onAdd: (text: string) => void }) {
       <input value={text} onChange={e => setText(e.target.value)} placeholder="添加物品" enterKeyHint="done" aria-label="添加物品" />
     </form>
   );
+}
+
+function ImpFlag() {
+  return <span className="impFlag" aria-label="重要">重要</span>;
 }

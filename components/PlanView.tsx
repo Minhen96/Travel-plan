@@ -7,6 +7,8 @@ import { Lightbox } from './Photos';
 import { Chevron, IconAlt, IconPlus } from './Icons';
 import { DayEditSheet, StopEditSheet, clean } from './PlanEdit';
 import { hrefOf, useFileUrls } from './useFileUrls';
+import WindowModal from './WindowModal';
+import DayOverview from './DayOverview';
 import StopModal, { noteCount, type StopNotes } from './StopDetail';
 import { useStored } from './useStored';
 
@@ -54,6 +56,23 @@ function PlanBody({ active, rootSignal, plan, setPlan, notes, setNotes }: {
   const openRef = useRef(open);
   openRef.current = open;
   const pushed = useRef(false);
+  // day overview: #<day>/overview
+  const [overview, setOverview] = useState<string | null>(null);
+  const overviewRef = useRef(overview);
+  overviewRef.current = overview;
+  const ovPushed = useRef(false);
+  const openOverview = (id: string) => {
+    history.pushState(null, '', `#${id}/overview`);
+    ovPushed.current = true;
+    setOverview(id);
+  };
+  const closeOverview = useCallback(() => {
+    if (!overviewRef.current) return;
+    if (openRef.current) return; // a stop is open on top; it closes first
+    if (ovPushed.current) { ovPushed.current = false; history.back(); return; }
+    history.replaceState(null, '', `#${overviewRef.current}`);
+    setOverview(null);
+  }, []);
 
   // a stop opens at #<day>/<stop>, so the phone's back gesture closes it
   const showList = useCallback(() => setOpen(null), []);
@@ -76,6 +95,7 @@ function PlanBody({ active, rootSignal, plan, setPlan, notes, setNotes }: {
   useEffect(() => {
     const onPop = () => {
       const st = stopFromHash(location.hash);
+      if (!location.hash.includes('/overview') && !st && overviewRef.current) { ovPushed.current = false; setOverview(null); }
       if (st) { setOpen(st); return; }
       pushed.current = false;
       if (openRef.current) showList();
@@ -121,6 +141,8 @@ function PlanBody({ active, rootSignal, plan, setPlan, notes, setNotes }: {
     requestAnimationFrame(() => go(k, false));
     const st = stopFromHash(startHash);
     if (st) { setOpen(st); history.replaceState(null, '', startHash); }
+    const [hid, sub] = startHash.slice(1).split('/');
+    if (sub === 'overview' && dayIndex(hid) >= 0) { setOverview(DAYS[dayIndex(hid)].id); history.replaceState(null, '', startHash); }
   }, [go]);
 
   const mounted = useRef(false);
@@ -164,7 +186,7 @@ function PlanBody({ active, rootSignal, plan, setPlan, notes, setNotes }: {
     const id = DAYS[cur]?.id;
     if (!id) return;
     try { localStorage.setItem('tripDay', id); } catch {}
-    if (active && !openRef.current) history.replaceState(null, '', `#${id}`);
+    if (active && !openRef.current && !overviewRef.current) history.replaceState(null, '', `#${id}`);
     const strip = stripRef.current, b = strip?.children[cur] as HTMLElement | undefined;
     if (strip && b) strip.scrollTo({ left: b.offsetLeft - strip.clientWidth / 2 + b.offsetWidth / 2, behavior: 'smooth' });
   }, [cur, active]);
@@ -241,10 +263,17 @@ function PlanBody({ active, rootSignal, plan, setPlan, notes, setNotes }: {
       <div className="days" ref={daysRef} style={h ? { height: h } : undefined}>
         {days.map((d, i) => (
           <DayPage key={d.id} day={d} index={i} notes={notes} onOpen={s => openStop(i, s)}
-            onAddStop={() => addStop(d.id)} onEditDay={() => setEditDay(d.id)} />
+            onAddStop={() => addStop(d.id)} onEditDay={() => setEditDay(d.id)} onOverview={() => openOverview(d.id)} />
         ))}
       </div>
 
+      <WindowModal open={!!overview} onClose={closeOverview} label="这一天的安排">
+        {overview && days.find(d => d.id === overview) && (
+          <DayOverview day={days.find(d => d.id === overview)!}
+            onStop={s => openStop(days.findIndex(d => d.id === overview), s)}
+            onEdit={() => setEditDay(overview)} />
+        )}
+      </WindowModal>
       <Lightbox pics={sheetPics} start={lb} onClose={closeLb} />
       <StopEditSheet stop={editingStop} days={days}
         onPatch={v => editingStop && patchStop(editingStop.id, v)}
@@ -268,17 +297,16 @@ function PlanBody({ active, rootSignal, plan, setPlan, notes, setNotes }: {
   );
 }
 
-function DayPage({ day, index, notes, onOpen, onAddStop, onEditDay }: {
-  day: VDay; index: number; notes: Record<string, StopNotes>; onOpen: (s: number) => void; onAddStop: () => void; onEditDay: () => void;
+function DayPage({ day, index, notes, onOpen, onAddStop, onEditDay, onOverview }: {
+  day: VDay; index: number; notes: Record<string, StopNotes>; onOpen: (s: number) => void; onAddStop: () => void; onEditDay: () => void; onOverview: () => void;
 }) {
   const urls = useFileUrls([day.cover, ...day.stops.map(s => s.photos[0])]);
-  const firstPhotoStop = day.stops.findIndex(s => s.photos.length);
   const cover = hrefOf(day.cover, urls);
   const must = clean(day.must);
   return (
     <section className="day" aria-label={`${day.m}月${day.d}日`}>
       <div className="inner">
-        <button className="hero" onClick={() => (firstPhotoStop >= 0 ? onOpen(firstPhotoStop) : onEditDay())} aria-label={`第 ${index + 1} 天：${day.theme}`}>
+        <button className="hero" onClick={onOverview} aria-label={`第 ${index + 1} 天：${day.theme}`}>
           {cover && <img src={cover} alt="" width={508} height={339} loading={index < 2 ? 'eager' : 'lazy'} decoding="async" />}
           <span className="heroText">
             <small>{`${day.m}月${day.d}日 · ${day.wk} · ${cityName(day.c)}`}</small>
