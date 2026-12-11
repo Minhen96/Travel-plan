@@ -1,14 +1,17 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { CR, amap } from '@/lib/data';
+import { amap } from '@/lib/data';
 import { uid } from '@/lib/prep';
 import { startHash } from '@/lib/startHash';
 import { blankEntry, delFile, fileSize, getFile, putFile, seedExtras, seedInfo, shortDate, type Attach, type Entry, type Flight, type Hotel, type Info, type Net } from '@/lib/info';
 import Sheet from './Sheet';
-import { fetchRemoteFile, getPass, setPass, subscribeSync, syncState, type SyncStatus } from './sync';
+import { hrefOf, useFileUrls } from './useFileUrls';
+import { PhotoManager } from './PlanEdit';
+import { photoCredit } from '@/lib/plan';
+import { getPass, setPass, subscribeSync, syncState, type SyncStatus } from './sync';
 import { useStored } from './useStored';
 import {
-  Chevron, ChevronLeft, IconBed, IconClose, IconCloud, IconCopy, IconDoc, IconLink, IconNav, IconPerson, IconPhone, IconPin, IconPlane, IconPlus, IconRain, IconRefresh, IconSearch, IconSignal, IconSnow, IconSun, IconSwap, IconTicket, IconTrain,
+  Chevron, ChevronLeft, IconBed, IconClose, IconCloud, IconCopy, IconDoc, IconLink, IconNav, IconPerson, IconPhone, IconPin, IconPencil, IconPlane, IconPlus, IconRain, IconRefresh, IconSearch, IconSignal, IconSnow, IconSun, IconSwap, IconTicket, IconTrain,
 } from './Icons';
 
 /* Pages: '' (home) · flights · flights/<id> · hotels · hotels/<id> · weather · me · sos. Each lives at #info/<page>, so the phone's back gesture works. */
@@ -126,14 +129,7 @@ export default function InfoView({ active, rootSignal }: { active: boolean; root
             open(`${section}/${n.id}`);
           }}><IconPlus /></button>} />
         <div className="page"><div className="inner cards">
-          {section === 'rides' && (
-            <div className="card tipCard">
-              <b>地铁 · 公交</b>
-              <p>支付宝 → 出行 → 地铁，先选好城市（杭州 / 上海 / 苏州）再开通乘车码，出发前开通好。</p>
-              <p>上海地铁也可以直接刷 Visa 感应卡进站。</p>
-              <p>打车：高德地图里直接叫车，或用滴滴。</p>
-            </div>
-          )}
+          {section === 'rides' && <TipCard text={info.ridesTip ?? RIDES_TIP} onSave={ridesTip => setInfo(s => s && { ...s, ridesTip })} />}
           {list.map(e => <EntryCard key={e.id} e={e} onOpen={() => open(`${section}/${e.id}`)} copy={copy} />)}
           {list.length === 0 && <p className="empty">点右上角 + 添加</p>}
         </div></div>
@@ -376,6 +372,28 @@ function SyncRow() {
   );
 }
 
+const RIDES_TIP = '地铁 · 公交\n支付宝 → 出行 → 地铁，先选好城市（杭州 / 上海 / 苏州）再开通乘车码，出发前开通好。\n上海地铁也可以直接刷 Visa 感应卡进站。\n打车：高德地图里直接叫车，或用滴滴。';
+function TipCard({ text, onSave }: { text: string; onSave: (t: string) => void }) {
+  const [edit, setEdit] = useState(false);
+  const [title, ...rest] = text.split('\n');
+  return (
+    <>
+      <button className="card tipCard tipEdit" onClick={() => setEdit(true)}>
+        <b>{title}</b>
+        {rest.filter(Boolean).map((l, i) => <p key={i}>{l}</p>)}
+        <span className="tipPen"><IconPencil /></span>
+      </button>
+      <Sheet open={edit} onClose={() => setEdit(false)} title="编辑小贴士">
+        <div className="group form">
+          <textarea className="textField" rows={8} value={text} onChange={e => onSave(e.target.value)} />
+        </div>
+        <p className="foot" style={{ margin: '8px 4px 0' }}>第一行是标题。</p>
+        <div className="actions"><button className="btn" onClick={() => setEdit(false)}>完成</button></div>
+      </Sheet>
+    </>
+  );
+}
+
 /* ---------- 门票 / 交通 entries ---------- */
 function EntryCard({ e, onOpen, copy }: { e: Entry; onOpen: () => void; copy: (t: string) => void }) {
   return (
@@ -574,6 +592,10 @@ function HotelPage({ h, onBack, onPatch, onDelete, copy }: { h: Hotel; onBack: (
           <Field label="地址" value={h.address} ph="中文地址" onChange={address => onPatch({ address })} />
           <textarea className="textField" rows={4} placeholder="备注（早餐、交通、订单…）" value={h.note} onChange={e => onPatch({ note: e.target.value })} />
         </div>
+        <div className="section">
+          <h2>封面照片（不放就用城市照片）</h2>
+          <PhotoManager photos={h.cover ? [h.cover] : []} onChange={p => onPatch({ cover: p[0] })} single />
+        </div>
         <div className="actions">
           <button className="btn" onClick={() => setEdit(false)}>完成</button>
           <button className="btn danger" onClick={() => { if (confirm('删除这家酒店和它的附件？')) onDelete(); }}>删除酒店</button>
@@ -594,33 +616,6 @@ function Field({ label, value, onChange, ph, type = 'text' }: { label: string; v
 }
 
 /* ---------- attachments: links and files (PDF / images) ---------- */
-/** Object URLs for an item's stored files, released when the item goes away. */
-function useFileUrls(items: Attach[]) {
-  const [urls, setUrls] = useState<Record<string, string>>({});
-  const fileIds = items.filter(a => a.kind === 'file').map(a => `${a.id}`).join();
-  const paths = items.map(a => a.path ?? '').join();
-
-  useEffect(() => {
-    let live = true;
-    const made: string[] = [];
-    (async () => {
-      const out: Record<string, string> = {};
-      for (const id of fileIds ? fileIds.split(',') : []) {
-        let b = await getFile(id).catch(() => undefined);
-        const path = items.find(a => a.id === id)?.path;
-        if (!b && path) b = await fetchRemoteFile(id, path);
-        if (b) { out[id] = URL.createObjectURL(b); made.push(out[id]); }
-      }
-      if (live) setUrls(out);
-    })();
-    return () => { live = false; made.forEach(u => URL.revokeObjectURL(u)); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fileIds, paths]);
-  return urls;
-}
-
-const hrefOf = (a: Attach, urls: Record<string, string>) => (a.kind === 'link' ? a.url : urls[a.id]);
-
 /** Attachments as one-tap chips on the list cards. */
 function AttachChips({ items }: { items: Attach[] }) {
   const urls = useFileUrls(items);
@@ -637,12 +632,14 @@ function AttachChips({ items }: { items: Attach[] }) {
 }
 
 function HotelCard({ h, onOpen, copy }: { h: Hotel; onOpen: () => void; copy: (t: string) => void }) {
-  const cover = COVER[h.city];
+  const coverA = h.cover ?? (COVER[h.city] ? { id: COVER[h.city], kind: 'link' as const, url: `/img/${COVER[h.city]}.jpg`, title: h.city } : undefined);
+  const urls = useFileUrls([coverA]);
+  const cover = hrefOf(coverA, urls);
   return (
     <article className="bigCard">
       {cover && (
         <button className="cardCover" onClick={onOpen} tabIndex={-1} aria-hidden>
-          <img src={`/img/${cover}.jpg`} alt="" width={508} height={339} loading="lazy" decoding="async" />
+          <img src={cover} alt="" width={508} height={339} loading="lazy" decoding="async" />
           <span className="coverCity">{h.city}</span>
         </button>
       )}
@@ -659,7 +656,7 @@ function HotelCard({ h, onOpen, copy }: { h: Hotel; onOpen: () => void; copy: (t
         </div>
       )}
       <AttachChips items={h.attach} />
-      {cover && CR[cover] && <span className="cardCredit">{`${h.city}一带 · 照片 ${CR[cover]} · Wikimedia Commons`}</span>}
+      {cover && photoCredit(coverA) && <span className="cardCredit">{`${h.city}一带 · ${photoCredit(coverA)}`}</span>}
     </article>
   );
 }

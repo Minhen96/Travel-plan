@@ -2,10 +2,10 @@ import { uid } from './prep';
 
 export type Attach = { id: string; kind: 'link' | 'file'; title: string; url?: string; type?: string; size?: number; path?: string };
 export type Flight = { id: string; label: string; no: string; date: string; time: string; from: string; to: string; note: string; attach: Attach[] };
-export type Hotel = { id: string; city: string; name: string; dates: string; address: string; note: string; attach: Attach[] };
+export type Hotel = { id: string; city: string; name: string; dates: string; address: string; note: string; attach: Attach[]; cover?: Attach };
 export type Entry = { id: string; title: string; date: string; time: string; city: string; place: string; code: string; note: string; attach: Attach[] };
 export type Net = { provider: string; plan: string; until: string; checkUrl: string; note: string };
-export type Info = { v: 1; flights: Flight[]; hotels: Hotel[]; tickets?: Entry[]; rides?: Entry[]; net?: Net };
+export type Info = { v: 1; flights: Flight[]; hotels: Hotel[]; tickets?: Entry[]; rides?: Entry[]; net?: Net; ridesTip?: string };
 
 const entry = (v: Partial<Entry>): Entry => ({ id: uid(), title: '', date: '', time: '', city: '', place: '', code: '', note: '', attach: [], ...v });
 export const blankEntry = () => entry({});

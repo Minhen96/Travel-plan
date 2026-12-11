@@ -1,12 +1,17 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DAYS, HERO, PH, cityLabel, cityOf, pics, type Day } from '@/lib/data';
+import { uid } from '@/lib/prep';
+import { cityName, photoCredit, seedPlan, viewDays, weekday, type Plan, type PlanDay, type PlanStop, type VDay } from '@/lib/plan';
 import { startHash } from '@/lib/startHash';
 import { Lightbox } from './Photos';
-import { Chevron, IconAlt } from './Icons';
+import { Chevron, IconAlt, IconPlus } from './Icons';
+import { DayEditSheet, StopEditSheet, clean } from './PlanEdit';
+import { hrefOf, useFileUrls } from './useFileUrls';
 import StopModal, { noteCount, type StopNotes } from './StopDetail';
 import { useStored } from './useStored';
 
+// the days on screen; set on every render of PlanBody so the hash helpers below see edits
+let DAYS: VDay[] = [];
 const dayIndex = (id: string) => DAYS.findIndex(d => d.id === id.split('/')[0]);
 /** "#d0104/1" → { d, s } for an open stop, or null */
 const stopFromHash = (h: string) => {
@@ -16,7 +21,26 @@ const stopFromHash = (h: string) => {
   return d >= 0 && s !== undefined && Number.isInteger(n) && DAYS[d].stops[n] ? { d, s: n } : null;
 };
 
-export default function PlanView({ active, rootSignal }: { active: boolean; rootSignal: number }) {
+export default function PlanView(props: { active: boolean; rootSignal: number }) {
+  const [plan, setPlan, ready] = useStored<Plan | null>('tripPlan', null);
+  const [notes, setNotes, notesReady] = useStored<Record<string, StopNotes>>('tripStopNotes', {});
+  useEffect(() => { if (ready && !plan) setPlan(seedPlan()); }, [ready, plan, setPlan]);
+  // notes used to be keyed "d0104:1"; stops now have ids "d0104-1"
+  useEffect(() => {
+    if (!notesReady || !Object.keys(notes).some(k => /^d\d+:\d+$/.test(k))) return;
+    setNotes(n => Object.fromEntries(Object.entries(n).map(([k, v]) => [k.replace(/^(d\d+):(\d+)$/, '$1-$2'), v])));
+  }, [notesReady, notes, setNotes]);
+  if (!plan) return null;
+  return <PlanBody {...props} plan={plan} setPlan={setPlan} notes={notes} setNotes={setNotes} />;
+}
+
+type SetPlan = (f: (p: Plan | null) => Plan | null) => void;
+function PlanBody({ active, rootSignal, plan, setPlan, notes, setNotes }: {
+  active: boolean; rootSignal: number; plan: Plan; setPlan: SetPlan;
+  notes: Record<string, StopNotes>; setNotes: (f: (n: Record<string, StopNotes>) => Record<string, StopNotes>) => void;
+}) {
+  DAYS = viewDays(plan);
+  const days = DAYS;
   const daysRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const [cur, setCur] = useState(0);
@@ -24,7 +48,6 @@ export default function PlanView({ active, rootSignal }: { active: boolean; root
   curRef.current = cur;
   const [open, setOpen] = useState<{ d: number; s: number } | null>(null);
   const [lb, setLb] = useState<number | null>(null);
-  const [notes, setNotes] = useStored<Record<string, StopNotes>>('tripStopNotes', {});
   const navRef = useRef<HTMLDivElement>(null);
   const [h, setH] = useState(0);
   const first = useRef(true);
@@ -157,74 +180,140 @@ export default function PlanView({ active, rootSignal }: { active: boolean; root
     return () => removeEventListener('keydown', key);
   }, [active, cur, open, lb, go]);
 
-  const day = open ? DAYS[open.d] : null;
-  const stop = open && day ? day.stops[open.s] : null;
-  const sheetPics = stop ? pics(stop[5]) : [];
+  const day = open ? DAYS[open.d] ?? null : null;
+  const stop = open && day ? day.stops[open.s] ?? null : null;
+  const stopUrls = useFileUrls(stop?.photos ?? []);
+  const sheetPics = (stop?.photos ?? []).map(p => ({ id: p.id, src: hrefOf(p, stopUrls) ?? '', lab: p.title || stop?.name || '' }));
   const closeLb = useCallback(() => setLb(null), []);
+
+  // editing
+  const [editStop, setEditStop] = useState<string | null>(null);
+  const [editDay, setEditDay] = useState<string | null>(null);
+  const patchStop = (id: string, v: Partial<PlanStop>) => setPlan(p => p && { ...p, stops: p.stops.map(s => (s.id === id ? { ...s, ...v } : s)) });
+  const patchDay = (id: string, v: Partial<PlanDay>) => setPlan(p => p && { ...p, days: p.days.map(d => (d.id === id ? { ...d, ...v } : d)) });
+  const moveStop = (id: string, dir: -1 | 1) => setPlan(p => {
+    if (!p) return p;
+    const st = p.stops.find(s => s.id === id);
+    if (!st) return p;
+    const same = p.stops.filter(s => s.day === st.day);
+    const k = same.indexOf(st), j = k + dir;
+    if (j < 0 || j >= same.length) return p;
+    const other = same[j];
+    const arr = [...p.stops];
+    const a = arr.indexOf(st), b = arr.indexOf(other);
+    [arr[a], arr[b]] = [arr[b], arr[a]];
+    return { ...p, stops: arr };
+  });
+  const addStop = (dayId: string) => {
+    const id = `s-${uid()}`;
+    setPlan(p => p && { ...p, stops: [...p.stops, { id, day: dayId, time: '', name: '', note: '', desc: '', alt: '', city: cityName(p.days.find(d => d.id === dayId)?.c ?? 'sh'), nav: [], altNav: [], photos: [] }] });
+    setEditStop(id);
+  };
+  const addDay = () => {
+    const last = days[days.length - 1];
+    const next = last ? new Date(new Date(`${last.date}T00:00:00`).getTime() + 864e5) : new Date();
+    const date = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`;
+    const id = `day-${uid()}`;
+    setPlan(p => p && { ...p, days: [...p.days, { id, date, wk: weekday(date), c: last?.c ?? 'sh', theme: '新的一天', must: [], stay: last?.stay ?? '' }] });
+    setEditDay(id);
+    requestAnimationFrame(() => requestAnimationFrame(() => go(days.length)));
+  };
+  const editingStop = plan.stops.find(s => s.id === editStop) ?? null;
+  const editingDay = days.find(d => d.id === editDay) ?? null;
 
   return (
     <>
-      <StopModal day={day} index={open?.s ?? 0} city={day && open ? cityOf(day, open.s) : ''}
-        notes={day && open ? notes[`${day.id}:${open.s}`] ?? {} : {}}
-        onNotes={n => day && open && setNotes(all => ({ ...all, [`${day.id}:${open.s}`]: n }))}
-        onClose={closeStop} onStep={stepStop} onPhoto={setLb} />
+      <StopModal day={day} index={open?.s ?? 0}
+        notes={stop ? notes[stop.id] ?? {} : {}}
+        onNotes={n => stop && setNotes(all => ({ ...all, [stop.id]: n }))}
+        onClose={closeStop} onStep={stepStop} onPhoto={setLb} onEdit={() => stop && setEditStop(stop.id)} />
       <div className="nav" ref={navRef}>
       <nav className="strip" ref={stripRef} aria-label="选择日期">
-        {DAYS.map((d, i) => (
-          <button key={d.id} className="date" aria-current={i === cur ? 'date' : undefined} onClick={() => go(i)} aria-label={`${d.m}月${d.d}日 ${cityLabel(d.c)}`}>
+        {days.map((d, i) => (
+          <button key={d.id} className="date" aria-current={i === cur ? 'date' : undefined} onClick={() => go(i)} aria-label={`${d.m}月${d.d}日 ${cityName(d.c)}`}>
             <small>{d.wk.slice(0, 2)}</small>
             <b className="tnum">{d.d}</b>
           </button>
         ))}
+        <button className="date addDate" onClick={addDay} aria-label="加一天"><small>加一天</small><b><IconPlus /></b></button>
       </nav>
       </div>
       <div className="days" ref={daysRef} style={h ? { height: h } : undefined}>
-        {DAYS.map((d, i) => <DayPage key={d.id} day={d} index={i} notes={notes} onOpen={s => openStop(i, s)} />)}
+        {days.map((d, i) => (
+          <DayPage key={d.id} day={d} index={i} notes={notes} onOpen={s => openStop(i, s)}
+            onAddStop={() => addStop(d.id)} onEditDay={() => setEditDay(d.id)} />
+        ))}
       </div>
 
       <Lightbox pics={sheetPics} start={lb} onClose={closeLb} />
+      <StopEditSheet stop={editingStop} days={days}
+        onPatch={v => editingStop && patchStop(editingStop.id, v)}
+        onMove={dir => editingStop && moveStop(editingStop.id, dir)}
+        onDelete={() => {
+          if (!editingStop) return;
+          if (open) closeStop();
+          setPlan(p => p && { ...p, stops: p.stops.filter(s => s.id !== editingStop.id) });
+          setEditStop(null);
+        }}
+        onClose={() => setEditStop(null)} />
+      <DayEditSheet day={editingDay}
+        onPatch={v => editingDay && patchDay(editingDay.id, v)}
+        onDelete={() => {
+          if (!editingDay) return;
+          setPlan(p => p && { ...p, days: p.days.filter(d => d.id !== editingDay.id), stops: p.stops.filter(s => s.day !== editingDay.id) });
+          setEditDay(null);
+        }}
+        onClose={() => setEditDay(null)} />
     </>
   );
 }
 
-function DayPage({ day, index, notes, onOpen }: { day: Day; index: number; notes: Record<string, StopNotes>; onOpen: (s: number) => void }) {
-  const heroKey = HERO[day.id];
-  const firstPhotoStop = day.stops.findIndex(s => s[5].length);
+function DayPage({ day, index, notes, onOpen, onAddStop, onEditDay }: {
+  day: VDay; index: number; notes: Record<string, StopNotes>; onOpen: (s: number) => void; onAddStop: () => void; onEditDay: () => void;
+}) {
+  const urls = useFileUrls([day.cover, ...day.stops.map(s => s.photos[0])]);
+  const firstPhotoStop = day.stops.findIndex(s => s.photos.length);
+  const cover = hrefOf(day.cover, urls);
+  const must = clean(day.must);
   return (
     <section className="day" aria-label={`${day.m}月${day.d}日`}>
       <div className="inner">
-        <button className="hero" onClick={() => firstPhotoStop >= 0 && onOpen(firstPhotoStop)} aria-label={`第 ${index + 1} 天：${day.theme}`}>
-          {heroKey && <img src={`/img/${heroKey}.jpg`} alt="" width={508} height={339} loading={index < 2 ? 'eager' : 'lazy'} decoding="async" />}
+        <button className="hero" onClick={() => (firstPhotoStop >= 0 ? onOpen(firstPhotoStop) : onEditDay())} aria-label={`第 ${index + 1} 天：${day.theme}`}>
+          {cover && <img src={cover} alt="" width={508} height={339} loading={index < 2 ? 'eager' : 'lazy'} decoding="async" />}
           <span className="heroText">
-            <small>{`${day.m}月${day.d}日 · ${day.wk} · ${cityLabel(day.c)}`}</small>
+            <small>{`${day.m}月${day.d}日 · ${day.wk} · ${cityName(day.c)}`}</small>
             <h2>{day.theme}</h2>
           </span>
         </button>
-        <div className="notes">{day.must.map(m => <span key={m} className="pill">{m}</span>)}</div>
+        {must.length > 0 && <div className="notes">{must.map(m => <span key={m} className="pill">{m}</span>)}</div>}
 
         <div className="section">
           <h2>{day.stay ? `今晚住 ${day.stay}` : '回家'}</h2>
           <div className="group">
             {day.stops.map((s, k) => {
-              const thumb = s[5][0];
+              const thumb = hrefOf(s.photos[0], urls);
+              const n = noteCount(notes[s.id]);
               return (
-                <button key={k} className="row stopRow" onClick={() => onOpen(k)}>
-                  <span className="time tnum">{s[0]}</span>
+                <button key={s.id} className="row stopRow" onClick={() => onOpen(k)}>
+                  <span className="time tnum">{s.time}</span>
                   <span className="main">
-                    <span className="title">{s[1]}</span>
-                    {s[2] && <span className="sub">{s[2]}</span>}
-                    {(s[3] || noteCount(notes[`${day.id}:${k}`]) > 0) && (
+                    <span className="title">{s.name || '未命名'}</span>
+                    {s.note && <span className="sub">{s.note}</span>}
+                    {(s.alt || n > 0) && (
                       <span className="tags">
-                        {s[3] && <span className="tag alt"><IconAlt /><span>备选 · {s[3]}</span></span>}
-                        {noteCount(notes[`${day.id}:${k}`]) > 0 && <span className="tag mine">已记 {noteCount(notes[`${day.id}:${k}`])} 条</span>}
+                        {s.alt && <span className="tag alt"><IconAlt /><span>备选 · {s.alt}</span></span>}
+                        {n > 0 && <span className="tag mine">已记 {n} 条</span>}
                       </span>
                     )}
                   </span>
-                  {thumb ? <img className="thumb" src={`/img/${thumb}1.jpg`} alt={PH[thumb]} width={56} height={56} loading="lazy" decoding="async" /> : <Chevron />}
+                  {thumb ? <img className="thumb" src={thumb} alt="" width={56} height={56} loading="lazy" decoding="async" /> : <Chevron />}
                 </button>
               );
             })}
+            <button className="row addRow" onClick={onAddStop}><IconPlus className="addIcon" /><span className="addText">添加一站</span></button>
           </div>
+          <button className="linkBtn dayEdit" onClick={onEditDay}>编辑这一天（日期、主题、封面、提醒）</button>
+          {cover && day.cover && photoCredit(day.cover) && <p className="foot">{`封面${photoCredit(day.cover)}`}</p>}
         </div>
       </div>
     </section>

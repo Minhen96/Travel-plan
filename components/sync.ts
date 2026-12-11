@@ -1,6 +1,6 @@
 'use client';
 import { flatten, unflatten, SYNC_KEYS, type Fields, type SyncKey } from '@/lib/syncShape';
-import { getFile, putFile, type Info } from '@/lib/info';
+import { getFile, putFile, type Attach } from '@/lib/info';
 
 /* Shared data between phones: localStorage stays the source of truth on each phone (works offline);
    this keeps it in step with Redis on the server, item by item. */
@@ -115,28 +115,35 @@ function schedulePush() {
 
 /* Files: a PDF or picture added on one phone is uploaded to R2 (private, behind the passcode); the other phone fetches it once and keeps a copy. */
 async function uploadPendingFiles() {
-  const info = read<Info | null>('tripInfo2', null);
-  if (!info) return;
-  const lists = ['flights', 'hotels', 'tickets', 'rides'] as const;
-  let changed = false;
-  for (const l of lists) {
-    for (const item of (info[l] ?? []) as { attach: Info['flights'][number]['attach'] }[]) {
-      for (const a of item.attach) {
-        if (a.kind !== 'file' || a.path) continue;
-        const blob = await getFile(a.id).catch(() => undefined);
-        if (!blob) continue;
-        const ext = a.type === 'application/pdf' ? 'pdf' : (a.type?.split('/')[1] ?? 'bin').replace(/[^\w]/g, '');
-        const path = `files/${a.id}.${ext}`;
-        const res = await fetch(`/api/file?p=${encodeURIComponent(path)}`, {
-          method: 'PUT', headers: { 'content-type': a.type || blob.type, 'x-trip-pass': getPass() }, body: blob,
-        });
-        if (!res.ok) continue;
-        a.path = path;
-        changed = true;
+  for (const key of ['tripInfo2', 'tripPlan'] as const) {
+    const doc = read<unknown>(key, null);
+    if (!doc) continue;
+    const pending: Attach[] = [];
+    const walk = (v: unknown) => {
+      if (Array.isArray(v)) v.forEach(walk);
+      else if (v && typeof v === 'object') {
+        const o = v as Attach;
+        if (o.kind === 'file' && typeof o.id === 'string' && !o.path) pending.push(o);
+        else Object.values(v).forEach(walk);
       }
+    };
+    walk(doc);
+    let changed = false;
+    for (const a of pending) {
+      const blob = await getFile(a.id).catch(() => undefined);
+      if (!blob) continue;
+      const type = a.type || blob.type;
+      const ext = type === 'application/pdf' ? 'pdf' : (type.split('/')[1] ?? 'bin').replace(/[^\w]/g, '');
+      const path = `files/${a.id}.${ext}`;
+      const res = await fetch(`/api/file?p=${encodeURIComponent(path)}`, {
+        method: 'PUT', headers: { 'content-type': type, 'x-trip-pass': getPass() }, body: blob,
+      });
+      if (!res.ok) continue;
+      a.path = path;
+      changed = true;
     }
+    if (changed) { write(key, doc); dispatchEvent(new CustomEvent('trip-remote', { detail: key })); }
   }
-  if (changed) { write('tripInfo2', info); dispatchEvent(new CustomEvent('trip-remote', { detail: 'tripInfo2' })); }
 }
 
 /** Fetch a synced file this phone doesn't have yet, and keep it. */

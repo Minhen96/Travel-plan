@@ -1,8 +1,10 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { CR, amap, pics, type Day, type Pic } from '@/lib/data';
-import { DESC } from '@/lib/places';
-import { ChevronLeft, ChevronRight, IconAlt, IconCopy, IconPin, IconBulb, IconClose, IconNav, IconPlus } from './Icons';
+import { amap, type Pic } from '@/lib/data';
+import { photoCredit, type VDay } from '@/lib/plan';
+import { clean } from './PlanEdit';
+import { hrefOf, useFileUrls } from './useFileUrls';
+import { ChevronLeft, ChevronRight, IconAlt, IconPencil, IconCopy, IconPin, IconBulb, IconClose, IconNav, IconPlus } from './Icons';
 
 export type StopNotes = { do?: string[]; eat?: string[]; warn?: string[]; alt?: string[] };
 export type NoteKey = keyof StopNotes;
@@ -18,8 +20,8 @@ type Tab = 'intro' | 'plan' | 'alt';
 /** A stop in a centred window (native modal dialog): photos, title, navigation, then tabs 介绍 / 我们的计划 / 备选.
  *  Esc, the back gesture or a tap outside closes it; that tap never reaches the list underneath. */
 export default function StopModal(props: {
-  day: Day | null; index: number; city: string; notes: StopNotes; onNotes: (n: StopNotes) => void;
-  onClose: () => void; onStep: (to: number) => void; onPhoto: (i: number) => void;
+  day: VDay | null; index: number; notes: StopNotes; onNotes: (n: StopNotes) => void;
+  onClose: () => void; onStep: (to: number) => void; onPhoto: (i: number) => void; onEdit: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const { day, onClose } = props;
@@ -68,22 +70,23 @@ export default function StopModal(props: {
     };
   }, [onClose]);
   return (
-    <dialog ref={ref} className="stopModal" aria-label={day ? day.stops[props.index]?.[1] : '详情'} {...({ closedby: 'any' } as object)}>
-      {day && <StopBody key={`${day.id}:${props.index}`} {...props} day={day} />}
+    <dialog ref={ref} className="stopModal" aria-label={day ? day.stops[props.index]?.name : '详情'} {...({ closedby: 'any' } as object)}>
+      {day && day.stops[props.index] && <StopBody key={day.stops[props.index].id} {...props} day={day} />}
     </dialog>
   );
 }
 
-function StopBody({ day, index, city, notes, onNotes, onPhoto }: {
-  day: Day; index: number; city: string; notes: StopNotes; onNotes: (n: StopNotes) => void;
-  onStep: (to: number) => void; onPhoto: (i: number) => void;
+function StopBody({ day, index, notes, onNotes, onPhoto, onEdit }: {
+  day: VDay; index: number; notes: StopNotes; onNotes: (n: StopNotes) => void;
+  onStep: (to: number) => void; onPhoto: (i: number) => void; onEdit: () => void;
 }) {
   const stop = day.stops[index];
-  const [time, name, tip, alt, nav, photos] = stop;
+  const { time, name, note: tip, alt, desc, city, photos } = stop;
   const [tab, setTab] = useState<Tab>('intro');
-  const desc = photos[0] ? DESC[photos[0]] : undefined;
-  const mainNav = alt ? nav.slice(0, 1) : nav;
-  const altNav = alt ? nav.slice(1) : [];
+  const mainNav = clean(stop.nav);
+  const altNav = clean(stop.altNav);
+  const urls = useFileUrls(photos);
+  const list: (Pic & { credit: string })[] = photos.map(p => ({ id: p.id, src: hrefOf(p, urls) ?? '', lab: p.title || name, credit: photoCredit(p) }));
   const planCount = (notes.do?.length ?? 0) + (notes.eat?.length ?? 0) + (notes.warn?.length ?? 0);
   const altCount = (alt ? 1 : 0) + (notes.alt?.length ?? 0);
   const add = (k: NoteKey, text: string) => onNotes({ ...notes, [k]: [...(notes[k] ?? []), text] });
@@ -91,8 +94,11 @@ function StopBody({ day, index, city, notes, onNotes, onPhoto }: {
 
   return (
     <>
-      <form method="dialog" className="smClose"><button className="close" aria-label="关闭"><IconClose /></button></form>
-      {photos.length > 0 && <StopHero list={pics(photos)} onOpen={onPhoto} kicker={`${day.m}/${day.d} ${day.wk.split(' ')[0]} · ${time}`} title={name} />}
+      <div className="smClose">
+        <button className="close editBtn" aria-label="编辑这一站" onClick={onEdit}><IconPencil /></button>
+        <form method="dialog"><button className="close" aria-label="关闭"><IconClose /></button></form>
+      </div>
+      {photos.length > 0 && <StopHero list={list} onOpen={onPhoto} kicker={`${day.m}/${day.d} ${day.wk.split(' ')[0]} · ${time}`} title={name} />}
       <div className="smBody stopPage">
         {photos.length === 0 && (
           <div className="stopHead">
@@ -147,7 +153,7 @@ function StopBody({ day, index, city, notes, onNotes, onPhoto }: {
 }
 
 /** Edge-to-edge photos with the title on them; swipe for more, tap for full screen. */
-function StopHero({ list, onOpen, kicker, title }: { list: Pic[]; onOpen: (i: number) => void; kicker: string; title: string }) {
+function StopHero({ list, onOpen, kicker, title }: { list: (Pic & { credit: string })[]; onOpen: (i: number) => void; kicker: string; title: string }) {
   const track = useRef<HTMLDivElement>(null);
   const [i, setI] = useState(0);
   const n = list.length;
@@ -159,7 +165,6 @@ function StopHero({ list, onOpen, kicker, title }: { list: Pic[]; onOpen: (i: nu
     return () => el.removeEventListener('scroll', on);
   }, []);
   const go = (k: number) => track.current?.scrollTo({ left: k * track.current.clientWidth, behavior: 'smooth' });
-  const c = CR[list[i]?.id];
   return (
     <>
       <div className="hero2">
@@ -178,7 +183,7 @@ function StopHero({ list, onOpen, kicker, title }: { list: Pic[]; onOpen: (i: nu
         {n > 1 && i > 0 && <button className="hero2Nav prev" aria-label="上一张" onClick={() => go(i - 1)}><ChevronLeft /></button>}
         {n > 1 && i < n - 1 && <button className="hero2Nav next" aria-label="下一张" onClick={() => go(i + 1)}><ChevronRight /></button>}
       </div>
-      <div className="hero2Credit">{c ? `照片 ${c}${c.includes('Wikimedia') ? '' : ' · Wikimedia Commons'}` : ''}</div>
+      <div className="hero2Credit">{list[i]?.credit ?? ''}</div>
     </>
   );
 }

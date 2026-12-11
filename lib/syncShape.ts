@@ -4,7 +4,7 @@
 //   p:<prop>       any other top-level value
 //   m              { lists: [...] } so empty lists come back as []
 
-export const SYNC_KEYS = ['tripPrep2', 'tripInfo2', 'tripStopNotes'] as const;
+export const SYNC_KEYS = ['tripPrep2', 'tripInfo2', 'tripStopNotes', 'tripPlan'] as const;
 export type SyncKey = (typeof SYNC_KEYS)[number];
 export type Fields = Record<string, string>;
 

@@ -530,3 +530,35 @@ html.modalOpen, html.modalOpen body { overflow: hidden; }
 .pBtn.primary { background: var(--accent); color: #fff; }
 .planB .pBtn { background: var(--card); }
 .planB .pBtn.primary { background: var(--accent); }
+
+/* ---------- editing ---------- */
+.smClose { gap: 8px; }
+.smClose form { display: contents; }
+.smClose .close { margin: 12px 0 0; }
+.smClose > :last-child .close, .smClose > form .close { margin-right: 12px; }
+.editBtn svg { width: 15px; height: 15px; }
+.dayEdit { display: block; margin: 10px auto 0; font-size: 14px; }
+.addDate b { background: var(--fill); color: var(--accent); }
+.addDate b svg { width: 16px; height: 16px; }
+.addDate small { white-space: nowrap; }
+.field select { flex: 1; border: 0; background: none; font-size: 16px; color: var(--accent); text-align: end; text-align-last: end; padding: 12px 0; outline: none; min-width: 0; }
+.areaField { position: relative; }
+.areaField + .areaField::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; border-top: .5px solid var(--sep); }
+.areaLabel { font-size: 13px; color: var(--ink-2); padding: 10px 16px 0; }
+.areaField .textField { padding-top: 4px; }
+.group.form + .group.form { margin-top: 12px; }
+.photoGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.photoCell { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--fill); border: 0; padding: 0; }
+.photoCell img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photoMissing { display: grid; place-items: center; height: 100%; color: var(--ink-3); }
+.photoDel { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 999px; border: 0; background: rgb(0 0 0 / .5); color: #fff; display: grid; place-items: center; }
+.photoDel svg { width: 9px; height: 9px; }
+.photoFirst { position: absolute; left: 6px; bottom: 6px; border: 0; border-radius: 999px; padding: 3px 8px; font-size: 11px; font-weight: 600; background: rgb(0 0 0 / .5); color: #fff; }
+.photoFirst.on { background: var(--accent); }
+.photoAdd { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--accent); font-size: 13px; font-weight: 600; cursor: pointer; background: var(--card); border: 1.5px dashed color-mix(in srgb, var(--accent) 40%, transparent); }
+.photoAdd svg { width: 22px; height: 22px; }
+.pickable.on { outline: 3px solid var(--accent); outline-offset: -3px; }
+.tipEdit { position: relative; display: block; width: 100%; text-align: start; border: 0; font: inherit; color: inherit; }
+.tipPen { position: absolute; top: 12px; right: 12px; color: var(--ink-3); }
+.tipPen svg { width: 16px; height: 16px; }
+dialog.stopModal .stopHead { padding-right: 90px; }
