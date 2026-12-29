@@ -55,6 +55,14 @@ export function applyPatches(info: Info): Info | null {
     info = { ...info, hotels, patches: [...(info.patches ?? []), 'hz-hotel-address'] };
     changed = true;
   }
+  if (info.rides && !(info.patches ?? []).includes('ride-g7566')) {
+    const v = { title: '高铁 G7566 杭州东 → 上海虹桥', date: '2027-01-01', time: '19:09', city: '杭州', place: '杭州东站', code: '1433817419912081',
+      note: '20:02 到上海虹桥 · 二等座 · 2 人\n检票口 17A，刷护照进站\n到了坐 10 号线到天潼路，约 45–50 分钟\n中午退房后行李寄存在酒店，18:15 左右出发去车站' };
+    const i = info.rides.findIndex(r => r.date === '2027-01-01' && r.title.includes('杭州东'));
+    const rides = i >= 0 ? info.rides.map((r, j) => (j === i ? { ...r, ...v } : r)) : [...info.rides, { ...entry(v) }];
+    info = { ...info, rides, patches: [...(info.patches ?? []), 'ride-g7566'] };
+    changed = true;
+  }
   return changed ? info : null;
 }
 
