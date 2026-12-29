@@ -33,7 +33,7 @@ const WEATHER = [
 const SOS: [string, string][] = [['报警', '110'], ['急救', '120'], ['火警', '119']];
 const COVER: Record<string, string> = { 杭州: 'hubin1', 上海: 'northbund1', 苏州: 'pingjiang1' };
 const gmap = (h: Hotel) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([h.name, h.address].filter(Boolean).join(' '))}`;
-const fullAddress = (h: Hotel) => [h.address, h.name].filter(Boolean).join(' ');
+const fullAddress = (h: Hotel) => h.address.trim() || h.name;
 const flightStatus = (f: Flight) => `https://www.google.com/search?q=${encodeURIComponent(`${f.no} ${f.date} flight status`)}`;
 
 export default function InfoView({ active, rootSignal }: { active: boolean; rootSignal: number }) {

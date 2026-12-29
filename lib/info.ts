@@ -32,31 +32,44 @@ const FLIGHT_OUT = { label: '去程', no: 'D7302', date: '2026-12-30', time: '07
 const FLIGHT_RET = { label: '回程', no: '9C6515', date: '2027-01-07', time: '16:40', from: '上海浦东 T2', to: '吉隆坡 KLIA T2', note: '春秋航空 · 经济舱 · A320\n22:55 到吉隆坡（约 6 小时 15 分）\n值机在 T2 J19–J34 柜台（以当天为准），13:30 前到\n订单里没看到托运行李，出发前在 Trip.com「行李详情」确认\nTrip.com 订单 1433816930399324 · RM1,532' };
 
 /** One-off updates to data already saved on phones (and synced). Each runs once, by name. */
+const HZ_ADDRESS = '浙江省杭州市上城区延安路135号涌金广场三层36号';
+const HZ_OLD_ADDRESS = '湖滨涌金广场，走 5 分钟到西湖';
+
 export function applyPatches(info: Info): Info | null {
   const done = info.patches ?? [];
-  if (done.includes('flights-booked')) return null;
-  const fix = (label: string, v: typeof FLIGHT_OUT) => {
-    const f = info.flights.find(x => x.label === label);
-    return f ? info.flights.map(x => (x === f ? { ...x, ...v } : x)) : [...info.flights, { id: uid(), ...v, attach: [] }];
-  };
-  let flights = fix('去程', FLIGHT_OUT);
-  info = { ...info, flights };
-  flights = fix('回程', FLIGHT_RET);
-  return { ...info, flights, patches: [...done, 'flights-booked'] };
+  let changed = false;
+  if (!done.includes('flights-booked')) {
+    const fix = (label: string, v: typeof FLIGHT_OUT) => {
+      const f = info.flights.find(x => x.label === label);
+      return f ? info.flights.map(x => (x === f ? { ...x, ...v } : x)) : [...info.flights, { id: uid(), ...v, attach: [] }];
+    };
+    info = { ...info, flights: fix('去程', FLIGHT_OUT) };
+    info = { ...info, flights: fix('回程', FLIGHT_RET), patches: [...(info.patches ?? []), 'flights-booked'] };
+    changed = true;
+  }
+  if (!(info.patches ?? []).includes('hz-hotel-address')) {
+    // Only replace the old placeholder text; leave anything the user typed alone.
+    const hotels = info.hotels.map(h => (h.city === '杭州' && (h.address === HZ_OLD_ADDRESS || !h.address.trim())
+      ? { ...h, address: HZ_ADDRESS, note: h.note.includes('西湖') ? h.note : `走 5 分钟到西湖。${h.note}` }
+      : h));
+    info = { ...info, hotels, patches: [...(info.patches ?? []), 'hz-hotel-address'] };
+    changed = true;
+  }
+  return changed ? info : null;
 }
 
 /** First run: the trip's known flights and hotels. */
 export function seedInfo(): Info {
   return {
     v: 1,
-    patches: ['flights-booked'],
+    patches: ['flights-booked', 'hz-hotel-address'],
     flights: [
       { id: uid(), ...FLIGHT_OUT, attach: [] },
       { id: uid(), ...FLIGHT_RET, attach: [] },
     ],
     hotels: [
-      { id: uid(), city: '杭州', name: '铂思湾酒店（湖滨涌金广场店）', dates: '12/30 – 1/1 · 2 晚', address: '湖滨涌金广场，走 5 分钟到西湖', note: '在跨年管控区外面，12/31 晚上可以走路回。', attach: [] },
-      { id: uid(), city: '上海', name: '如家精选酒店（上海外滩四川北路地铁站店）', dates: '1/1 – 1/7 · 6 晚 · Agoda', address: '上海市静安区河南北路 461 号', note: '10 号线四川北路站走 8 分钟；12 号线天潼路站去北外滩。\n自助早餐 7:00–10:00，¥38 / 人。\n有洗衣房，可免费寄存行李。', attach: [] },
+      { id: uid(), city: '杭州', name: '铂思湾酒店（湖滨涌金广场店）', dates: '12/30 – 1/1 · 2 晚', address: HZ_ADDRESS, note: '走 5 分钟到西湖。在跨年管控区外面，12/31 晚上可以走路回。', attach: [] },
+      { id: uid(), city: '上海', name: '如家精选酒店（上海外滩四川北路地铁站店）', dates: '1/1 – 1/7 · 6 晚 · Agoda', address: '上海市静安区河南北路461号', note: '10 号线四川北路站走 8 分钟；12 号线天潼路站去北外滩。\n自助早餐 7:00–10:00，¥38 / 人。\n有洗衣房，可免费寄存行李。', attach: [] },
     ],
   };
 }
